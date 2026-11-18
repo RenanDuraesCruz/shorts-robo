@@ -13,7 +13,8 @@ with open(CSV, encoding="utf-8-sig", newline="") as f:
     for row in csv.DictReader(f, delimiter=";"):
         ep = int(row["ep"])
         item = {"ep": ep, "quando": row["data_brasilia"].replace(" ", "T") + ":00-03:00",
-                "arquivo": f"ep{ep:02d}.mp4", "titulo": row["titulo_youtube"], "legenda": row["legenda"]}
+                "arquivo": f"ep{ep:02d}.mp4", "titulo": row["titulo_youtube"], "legenda": row["legenda"],
+                "capa_s": 4}  # capa = quadro do segundo 4 (só esta série)
         if (ASSETS / f"ep{ep:02d}_ig.mp4").exists():
             item["arquivo_ig"] = f"ep{ep:02d}_ig.mp4"
         agenda.append(item)

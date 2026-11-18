@@ -107,12 +107,30 @@ def youtube(item, teste):
             "Authorization": f"Bearer {tok}", "Content-Type": "video/mp4", "Content-Length": str(size)})
     vid = checar(r, "YouTube envio").json()["id"]
     log("YouTube ok:", vid)
+    if item.get("capa_s") is not None:
+        yt_capa(tok, vid, video, item["capa_s"])
     if teste:
         r = requests.delete("https://www.googleapis.com/youtube/v3/videos", params={"id": vid},
                             headers={"Authorization": f"Bearer {tok}"}, timeout=60)
         log("YouTube: vídeo de teste apagado" if r.status_code == 204 else
             f"YouTube: não consegui apagar o teste ({r.status_code}); apague {vid} no Studio")
     return vid
+
+
+def yt_capa(tok, vid, video, seg):
+    """Capa = quadro do segundo `seg`. Não derruba a postagem se falhar
+    (exige canal verificado por telefone; no feed de Shorts o YouTube pode usar outro quadro)."""
+    try:
+        import imageio_ffmpeg
+        jpg = video.with_suffix(".capa.jpg")
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-ss", str(seg), "-i", str(video),
+                        "-frames:v", "1", "-q:v", "3", str(jpg)], check=True)
+        r = requests.post("https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
+                          params={"videoId": vid}, data=jpg.read_bytes(), timeout=120,
+                          headers={"Authorization": f"Bearer {tok}", "Content-Type": "image/jpeg"})
+        log("YouTube capa ok" if r.ok else f"YouTube capa recusada: {r.status_code} {r.text[:300]}")
+    except Exception as e:
+        log("YouTube capa falhou:", e)
 
 
 # ---------------------------------------------------------------- Instagram
@@ -137,7 +155,8 @@ def instagram(item, teste):
     for tentativa in range(1, 4):
         r = requests.post(f"{GRAPH}/{ig}/media", timeout=120, data=dict(
             media_type="REELS", video_url=link_temporario(item.get("arquivo_ig") or item["arquivo"]),
-            caption=item["legenda"], share_to_feed="true", access_token=tok))
+            caption=item["legenda"], share_to_feed="true", access_token=tok,
+            **({"thumb_offset": int(item["capa_s"] * 1000)} if item.get("capa_s") is not None else {})))
         cid = checar(r, "Instagram container").json()["id"]
         for _ in range(180):
             s = requests.get(f"{GRAPH}/{cid}", timeout=60, params=dict(
@@ -235,7 +254,7 @@ def tiktok(item, teste, escolhas=None):
         post_info["disable_comment"] |= bool(info.get("comment_disabled"))
         post_info["disable_duet"] |= bool(info.get("duet_disabled"))
         post_info["disable_stitch"] |= bool(info.get("stitch_disabled"))
-        post_info["video_cover_timestamp_ms"] = 1000
+        post_info["video_cover_timestamp_ms"] = int(item.get("capa_s", 1) * 1000)
         j = _tt_post("/post/publish/video/init/", tok, {"post_info": post_info, "source_info": fonte})
         if str(j.get("error", {}).get("code", "")).startswith("unaudited"):
             # app ainda sem auditoria e conta pública: o TikTok recusa o post direto.
