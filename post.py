@@ -112,32 +112,41 @@ def youtube(item, teste):
 
 
 # ---------------------------------------------------------------- Instagram
+def link_temporario(nome):
+    """Link assinado do GitHub para um arquivo do release privado (vale poucos minutos).
+
+    O envio direto (rupload) falha com ProcessingFailedError em vídeos de mais de ~20 s,
+    então o Instagram baixa o vídeo por este link.
+    """
+    repo = os.environ.get("GITHUB_REPOSITORY", "RenanDuraesCruz/shorts-robo")
+    gh = {"Authorization": f"Bearer {env('GH_TOKEN')}"}
+    rel = checar(requests.get(f"https://api.github.com/repos/{repo}/releases/tags/videos",
+                              headers=gh, timeout=60), "GitHub release").json()
+    asset = next(a for a in rel["assets"] if a["name"] == nome)
+    r = requests.get(asset["url"], headers={**gh, "Accept": "application/octet-stream"},
+                     allow_redirects=False, timeout=60)
+    return r.headers["Location"]
+
+
 def instagram(item, teste):
-    video = video_de(item.get("arquivo_ig") or item["arquivo"])
     tok, ig = env("IG_TOKEN"), env("IG_USER_ID")
-    r = requests.post(f"{GRAPH}/{ig}/media", timeout=60, data=dict(
-        media_type="REELS", upload_type="resumable", caption=item["legenda"],
-        share_to_feed="true", access_token=tok))
-    j = checar(r, "Instagram container").json()
-    cid = j["id"]
-    uri = j.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v23.0/{cid}"
-    size = video.stat().st_size
-    with open(video, "rb") as f:
-        r = requests.post(uri, data=f, timeout=3600, headers={
-            "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size),
-            "Content-Type": "application/octet-stream"})  # sem isso: ProcessingFailedError
-    checar(r, "Instagram envio")
-    for _ in range(180):
-        s = requests.get(f"{GRAPH}/{cid}", timeout=60, params=dict(
-            fields="status_code,status", access_token=tok)).json()
-        code = s.get("status_code")
+    for tentativa in range(1, 4):
+        r = requests.post(f"{GRAPH}/{ig}/media", timeout=120, data=dict(
+            media_type="REELS", video_url=link_temporario(item.get("arquivo_ig") or item["arquivo"]),
+            caption=item["legenda"], share_to_feed="true", access_token=tok))
+        cid = checar(r, "Instagram container").json()["id"]
+        for _ in range(180):
+            s = requests.get(f"{GRAPH}/{cid}", timeout=60, params=dict(
+                fields="status_code,status", access_token=tok)).json()
+            code = s.get("status_code")
+            if code in ("FINISHED", "ERROR", "EXPIRED"):
+                break
+            time.sleep(10)
         if code == "FINISHED":
             break
-        if code in ("ERROR", "EXPIRED"):
-            raise RuntimeError(f"Instagram recusou o vídeo: {s}")
-        time.sleep(10)
+        log(f"Instagram tentativa {tentativa} falhou: {s}")
     else:
-        raise RuntimeError("Instagram: o vídeo não ficou pronto em 30 min")
+        raise RuntimeError("Instagram recusou o vídeo 3 vezes")
     if teste:
         log("Instagram ok (teste): vídeo processado, não publicado")
         return "teste-" + cid
