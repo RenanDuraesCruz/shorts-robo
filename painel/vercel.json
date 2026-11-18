@@ -1,0 +1,8 @@
+{
+  "cleanUrls": true,
+  "rewrites": [{ "source": "/integrations/social/tiktok", "destination": "/api/callback" }],
+  "headers": [{ "source": "/(.*)", "headers": [
+    { "key": "X-Frame-Options", "value": "DENY" },
+    { "key": "Referrer-Policy", "value": "same-origin" }
+  ]}]
+}

@@ -1,2 +1,4 @@
 _videos/
 __pycache__/
+.vercel/
+node_modules/

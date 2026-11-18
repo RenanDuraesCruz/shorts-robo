@@ -11,6 +11,10 @@ Uso manual:
                                       # só até o vídeo ficar pronto, sem publicar;
                                       # TikTok vai para a caixa de entrada normalmente
   python post.py --so youtube,tiktok  # só essas redes
+  python post.py --ep 3 --so tiktok --tt '{"modo":"agora",...}'   # pedido do painel
+
+TikTok: sem escolhas vai como rascunho (caixa de entrada). Escolhas do painel ficam em
+tiktok_config.json (agendadas) ou chegam por --tt (na hora) e usam o Direct Post.
 
 Variáveis (segredos do repositório): YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN,
 IG_TOKEN, IG_USER_ID, TT_CLIENT_KEY, TT_CLIENT_SECRET, TOKEN_KEY (Fernet que cifra
@@ -186,23 +190,7 @@ def tt_access():
     return j["access_token"]
 
 
-def tiktok(item, teste):
-    video = video_de(item["arquivo"])
-    tok = tt_access()
-    size = video.stat().st_size
-    ch = 10_000_000
-    if size <= ch:
-        ch, n = size, 1
-    else:
-        n = size // ch  # o último pedaço leva o resto (fica entre 10 e 20 MB)
-    r = requests.post(f"{TT_API}/post/publish/inbox/video/init/", timeout=60,
-                      headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8"},
-                      json={"source_info": {"source": "FILE_UPLOAD", "video_size": size,
-                                            "chunk_size": ch, "total_chunk_count": n}})
-    j = r.json()
-    if j.get("error", {}).get("code") != "ok":
-        raise RuntimeError(f"TikTok início: {j}")
-    up, pid = j["data"]["upload_url"], j["data"]["publish_id"]
+def _tt_enviar(up, video, size, ch, n):
     with open(video, "rb") as f:
         for i in range(n):
             a = i * ch
@@ -214,9 +202,49 @@ def tiktok(item, teste):
                 "Content-Range": f"bytes {a}-{b}/{size}"})
             if r.status_code not in (200, 201, 206):
                 raise RuntimeError(f"TikTok pedaço {i + 1}/{n}: HTTP {r.status_code} {r.text[:300]}")
+
+
+def _tt_post(path, tok, corpo):
+    r = requests.post(f"{TT_API}{path}", timeout=60, json=corpo, headers={
+        "Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8"})
+    return r.json()
+
+
+def tiktok(item, teste, escolhas=None):
+    """Sem escolhas (ou modo "rascunho"): manda para a caixa de entrada (video.upload).
+    Com escolhas feitas no painel (modo "agora"/"agendar"): Direct Post (video.publish)."""
+    video = video_de(item["arquivo"])
+    tok = tt_access()
+    size = video.stat().st_size
+    ch = 10_000_000
+    if size <= ch:
+        ch, n = size, 1
+    else:
+        n = size // ch  # o último pedaço leva o resto (fica entre 10 e 20 MB)
+    fonte = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": ch, "total_chunk_count": n}
+    direto = bool(escolhas) and escolhas.get("modo") in ("agora", "agendar")
+    if direto:
+        c = _tt_post("/post/publish/creator_info/query/", tok, {})
+        if c.get("error", {}).get("code") != "ok":
+            raise RuntimeError(f"TikTok creator_info: {c}")
+        info = c["data"]
+        if escolhas["privacy_level"] not in info.get("privacy_level_options", []):
+            raise RuntimeError(f"TikTok: privacidade {escolhas['privacy_level']} não permitida ({info.get('privacy_level_options')})")
+        post_info = {k: escolhas[k] for k in ("title", "privacy_level", "disable_comment", "disable_duet",
+                                               "disable_stitch", "brand_content_toggle", "brand_organic_toggle")}
+        post_info["disable_comment"] |= bool(info.get("comment_disabled"))
+        post_info["disable_duet"] |= bool(info.get("duet_disabled"))
+        post_info["disable_stitch"] |= bool(info.get("stitch_disabled"))
+        post_info["video_cover_timestamp_ms"] = 1000
+        j = _tt_post("/post/publish/video/init/", tok, {"post_info": post_info, "source_info": fonte})
+    else:
+        j = _tt_post("/post/publish/inbox/video/init/", tok, {"source_info": fonte})
+    if j.get("error", {}).get("code") != "ok":
+        raise RuntimeError(f"TikTok início: {j}")
+    up, pid = j["data"]["upload_url"], j["data"]["publish_id"]
+    _tt_enviar(up, video, size, ch, n)
     for _ in range(90):
-        s = requests.post(f"{TT_API}/post/publish/status/fetch/", timeout=60, json={"publish_id": pid},
-                          headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8"}).json()
+        s = _tt_post("/post/publish/status/fetch/", tok, {"publish_id": pid})
         st = s.get("data", {}).get("status")
         if st in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
             log("TikTok ok:", st)
@@ -235,6 +263,7 @@ def main():
     ap.add_argument("--ep", type=int)
     ap.add_argument("--so", default="")
     ap.add_argument("--teste", action="store_true")
+    ap.add_argument("--tt", default="", help="escolhas do TikTok feitas no painel (JSON)")
     a = ap.parse_args()
     if a.teste and not a.ep:
         sys.exit("--teste precisa de --ep")
@@ -243,12 +272,14 @@ def main():
         log("tiktok: ainda sem login (python auth.py tiktok), pulando")
         redes.remove("tiktok")
     estado = json.loads(ESTADO_P.read_text(encoding="utf-8")) if ESTADO_P.exists() else {}
+    tt_cfg = json.loads((AQUI / "tiktok_config.json").read_text(encoding="utf-8"))         if (AQUI / "tiktok_config.json").exists() else {}
+    tt_manual = json.loads(a.tt) if a.tt else None
     agora = dt.datetime.now(dt.timezone.utc)
     falhas = 0
     for rede in redes:
         if a.ep:
             item = next(i for i in AGENDA if i["ep"] == a.ep)
-            if not a.teste and estado.get(str(a.ep), {}).get(rede):
+            if not a.teste and not tt_manual and estado.get(str(a.ep), {}).get(rede):
                 log(f"{rede}: EP {a.ep} já postado, pulando")
                 continue
         else:
@@ -260,7 +291,10 @@ def main():
             item = vencidos[0]
         log(f"{rede}: EP {item['ep']}{' (teste)' if a.teste else ''}")
         try:
-            res = FUNCS[rede](item, a.teste)
+            if rede == "tiktok":
+                res = tiktok(item, a.teste, tt_manual or tt_cfg.get(str(item["ep"])))
+            else:
+                res = FUNCS[rede](item, a.teste)
         except Exception as e:  # uma rede falhar não impede as outras
             falhas += 1
             log(f"ERRO {rede} EP {item['ep']}: {e}")
