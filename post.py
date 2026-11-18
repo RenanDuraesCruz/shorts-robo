@@ -239,6 +239,9 @@ def main():
     if a.teste and not a.ep:
         sys.exit("--teste precisa de --ep")
     redes = [r for r in a.so.split(",") if r] or REDES
+    if "tiktok" in redes and not TT_TOKEN_P.exists():
+        log("tiktok: ainda sem login (python auth.py tiktok), pulando")
+        redes.remove("tiktok")
     estado = json.loads(ESTADO_P.read_text(encoding="utf-8")) if ESTADO_P.exists() else {}
     agora = dt.datetime.now(dt.timezone.utc)
     falhas = 0
