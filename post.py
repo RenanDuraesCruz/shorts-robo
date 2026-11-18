@@ -124,7 +124,8 @@ def instagram(item, teste):
     size = video.stat().st_size
     with open(video, "rb") as f:
         r = requests.post(uri, data=f, timeout=3600, headers={
-            "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size)})
+            "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size),
+            "Content-Type": "application/octet-stream"})  # sem isso: ProcessingFailedError
     checar(r, "Instagram envio")
     for _ in range(180):
         s = requests.get(f"{GRAPH}/{cid}", timeout=60, params=dict(
