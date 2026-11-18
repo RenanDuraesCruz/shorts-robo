@@ -1,0 +1,262 @@
+"""Robô que posta os shorts agendados: YouTube Shorts, Instagram Reels e TikTok (rascunho).
+
+Roda no GitHub Actions (.github/workflows/postar.yml), duas vezes por noite.
+Para cada rede, posta o episódio mais antigo de agenda.json cuja hora já passou e que
+ainda não foi postado nela. Grava o resultado em estado.json (o workflow faz commit),
+então nada é postado duas vezes.
+
+Uso manual:
+  python post.py                      # o que estiver vencido
+  python post.py --ep 1 --teste       # YouTube privado e apagado em seguida; Instagram
+                                      # só até o vídeo ficar pronto, sem publicar;
+                                      # TikTok vai para a caixa de entrada normalmente
+  python post.py --so youtube,tiktok  # só essas redes
+
+Variáveis (segredos do repositório): YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN,
+IG_TOKEN, IG_USER_ID, TT_CLIENT_KEY, TT_CLIENT_SECRET, TOKEN_KEY (Fernet que cifra
+tiktok_token.enc). VIDEOS_DIR (opcional) usa uma pasta local em vez do release "videos".
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import requests
+
+AQUI = Path(__file__).resolve().parent
+AGENDA = json.loads((AQUI / "agenda.json").read_text(encoding="utf-8"))
+ESTADO_P = AQUI / "estado.json"
+TT_TOKEN_P = AQUI / "tiktok_token.enc"
+GRAPH = "https://graph.facebook.com/v23.0"
+TT_API = "https://open.tiktokapis.com/v2"
+REDES = ["youtube", "instagram", "tiktok"]
+YT_TAGS = ["minecraft", "cobblemon", "pokemon", "minecraft pokemon", "100 dias",
+           "tipo terra", "desafio", "shorts"]
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def env(k):
+    v = os.environ.get(k, "").strip()
+    if not v:
+        raise RuntimeError(f"falta o segredo {k}")
+    return v
+
+
+def checar(r, onde):
+    if r.status_code >= 400:
+        raise RuntimeError(f"{onde}: HTTP {r.status_code} {r.text[:800]}")
+    return r
+
+
+def video_de(nome):
+    pasta = os.environ.get("VIDEOS_DIR")
+    if pasta:
+        return Path(pasta) / nome
+    p = AQUI / "_videos" / nome
+    if not p.exists():
+        p.parent.mkdir(exist_ok=True)
+        log("baixando", nome)
+        subprocess.run(["gh", "release", "download", "videos", "-p", nome,
+                        "-D", str(p.parent), "--clobber"], check=True)
+    return p
+
+
+# ---------------------------------------------------------------- YouTube
+def yt_token():
+    r = requests.post("https://oauth2.googleapis.com/token", timeout=60, data=dict(
+        client_id=env("YT_CLIENT_ID"), client_secret=env("YT_CLIENT_SECRET"),
+        refresh_token=env("YT_REFRESH_TOKEN"), grant_type="refresh_token"))
+    return checar(r, "YouTube token").json()["access_token"]
+
+
+def youtube(item, teste):
+    video = video_de(item["arquivo"])
+    tok = yt_token()
+    meta = {
+        "snippet": {
+            "title": "TESTE do robô (vai ser apagado)" if teste else item["titulo"],
+            "description": item["legenda"],
+            "categoryId": "20",
+            "tags": YT_TAGS,
+            "defaultLanguage": "pt-BR",
+            "defaultAudioLanguage": "pt-BR",
+        },
+        "status": {"privacyStatus": "private" if teste else "public",
+                   "selfDeclaredMadeForKids": False},
+    }
+    size = video.stat().st_size
+    r = requests.post(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8",
+                 "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/mp4"},
+        json=meta, timeout=60)
+    url = checar(r, "YouTube início").headers["Location"]
+    with open(video, "rb") as f:
+        r = requests.put(url, data=f, timeout=3600, headers={
+            "Authorization": f"Bearer {tok}", "Content-Type": "video/mp4", "Content-Length": str(size)})
+    vid = checar(r, "YouTube envio").json()["id"]
+    log("YouTube ok:", vid)
+    if teste:
+        r = requests.delete("https://www.googleapis.com/youtube/v3/videos", params={"id": vid},
+                            headers={"Authorization": f"Bearer {tok}"}, timeout=60)
+        log("YouTube: vídeo de teste apagado" if r.status_code == 204 else
+            f"YouTube: não consegui apagar o teste ({r.status_code}); apague {vid} no Studio")
+    return vid
+
+
+# ---------------------------------------------------------------- Instagram
+def instagram(item, teste):
+    video = video_de(item.get("arquivo_ig") or item["arquivo"])
+    tok, ig = env("IG_TOKEN"), env("IG_USER_ID")
+    r = requests.post(f"{GRAPH}/{ig}/media", timeout=60, data=dict(
+        media_type="REELS", upload_type="resumable", caption=item["legenda"],
+        share_to_feed="true", access_token=tok))
+    j = checar(r, "Instagram container").json()
+    cid = j["id"]
+    uri = j.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v23.0/{cid}"
+    size = video.stat().st_size
+    with open(video, "rb") as f:
+        r = requests.post(uri, data=f, timeout=3600, headers={
+            "Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(size)})
+    checar(r, "Instagram envio")
+    for _ in range(180):
+        s = requests.get(f"{GRAPH}/{cid}", timeout=60, params=dict(
+            fields="status_code,status", access_token=tok)).json()
+        code = s.get("status_code")
+        if code == "FINISHED":
+            break
+        if code in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram recusou o vídeo: {s}")
+        time.sleep(10)
+    else:
+        raise RuntimeError("Instagram: o vídeo não ficou pronto em 30 min")
+    if teste:
+        log("Instagram ok (teste): vídeo processado, não publicado")
+        return "teste-" + cid
+    r = requests.post(f"{GRAPH}/{ig}/media_publish", timeout=120,
+                      data=dict(creation_id=cid, access_token=tok))
+    mid = checar(r, "Instagram publicar").json()["id"]
+    log("Instagram ok:", mid)
+    return mid
+
+
+# ---------------------------------------------------------------- TikTok
+def _fernet():
+    from cryptography.fernet import Fernet
+    return Fernet(env("TOKEN_KEY").encode())
+
+
+def tt_ler():
+    return json.loads(_fernet().decrypt(TT_TOKEN_P.read_bytes()))
+
+
+def tt_salvar(d):
+    TT_TOKEN_P.write_bytes(_fernet().encrypt(json.dumps(d).encode()))
+
+
+def tt_access():
+    d = tt_ler()
+    r = requests.post(f"{TT_API}/oauth/token/", timeout=60,
+                      headers={"Content-Type": "application/x-www-form-urlencoded"},
+                      data=dict(client_key=env("TT_CLIENT_KEY"), client_secret=env("TT_CLIENT_SECRET"),
+                                grant_type="refresh_token", refresh_token=d["refresh_token"]))
+    j = r.json()
+    if "access_token" not in j:
+        raise RuntimeError(f"TikTok: não renovou o login ({j}). Refazer: python auth.py tiktok")
+    d.update(access_token=j["access_token"], refresh_token=j["refresh_token"],
+             renovado=dt.datetime.now(dt.timezone.utc).isoformat())
+    tt_salvar(d)
+    return j["access_token"]
+
+
+def tiktok(item, teste):
+    video = video_de(item["arquivo"])
+    tok = tt_access()
+    size = video.stat().st_size
+    ch = 10_000_000
+    if size <= ch:
+        ch, n = size, 1
+    else:
+        n = size // ch  # o último pedaço leva o resto (fica entre 10 e 20 MB)
+    r = requests.post(f"{TT_API}/post/publish/inbox/video/init/", timeout=60,
+                      headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8"},
+                      json={"source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                                            "chunk_size": ch, "total_chunk_count": n}})
+    j = r.json()
+    if j.get("error", {}).get("code") != "ok":
+        raise RuntimeError(f"TikTok início: {j}")
+    up, pid = j["data"]["upload_url"], j["data"]["publish_id"]
+    with open(video, "rb") as f:
+        for i in range(n):
+            a = i * ch
+            b = size - 1 if i == n - 1 else a + ch - 1
+            f.seek(a)
+            dados = f.read(b - a + 1)
+            r = requests.put(up, data=dados, timeout=600, headers={
+                "Content-Type": "video/mp4", "Content-Length": str(len(dados)),
+                "Content-Range": f"bytes {a}-{b}/{size}"})
+            if r.status_code not in (200, 201, 206):
+                raise RuntimeError(f"TikTok pedaço {i + 1}/{n}: HTTP {r.status_code} {r.text[:300]}")
+    for _ in range(90):
+        s = requests.post(f"{TT_API}/post/publish/status/fetch/", timeout=60, json={"publish_id": pid},
+                          headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json; charset=UTF-8"}).json()
+        st = s.get("data", {}).get("status")
+        if st in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
+            log("TikTok ok:", st)
+            return pid
+        if st == "FAILED":
+            raise RuntimeError(f"TikTok falhou: {s}")
+        time.sleep(10)
+    raise RuntimeError("TikTok: não confirmou o envio em 15 min")
+
+
+FUNCS = {"youtube": youtube, "instagram": instagram, "tiktok": tiktok}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ep", type=int)
+    ap.add_argument("--so", default="")
+    ap.add_argument("--teste", action="store_true")
+    a = ap.parse_args()
+    if a.teste and not a.ep:
+        sys.exit("--teste precisa de --ep")
+    redes = [r for r in a.so.split(",") if r] or REDES
+    estado = json.loads(ESTADO_P.read_text(encoding="utf-8")) if ESTADO_P.exists() else {}
+    agora = dt.datetime.now(dt.timezone.utc)
+    falhas = 0
+    for rede in redes:
+        if a.ep:
+            item = next(i for i in AGENDA if i["ep"] == a.ep)
+            if not a.teste and estado.get(str(a.ep), {}).get(rede):
+                log(f"{rede}: EP {a.ep} já postado, pulando")
+                continue
+        else:
+            vencidos = [i for i in AGENDA if dt.datetime.fromisoformat(i["quando"]) <= agora
+                        and not estado.get(str(i["ep"]), {}).get(rede)]
+            if not vencidos:
+                log(f"{rede}: nada para postar agora")
+                continue
+            item = vencidos[0]
+        log(f"{rede}: EP {item['ep']}{' (teste)' if a.teste else ''}")
+        try:
+            res = FUNCS[rede](item, a.teste)
+        except Exception as e:  # uma rede falhar não impede as outras
+            falhas += 1
+            log(f"ERRO {rede} EP {item['ep']}: {e}")
+            continue
+        if not a.teste:
+            estado.setdefault(str(item["ep"]), {})[rede] = res
+            ESTADO_P.write_text(json.dumps(estado, indent=1, ensure_ascii=False), encoding="utf-8")
+    sys.exit(1 if falhas else 0)
+
+
+if __name__ == "__main__":
+    main()

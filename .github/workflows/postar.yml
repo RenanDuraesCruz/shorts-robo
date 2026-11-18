@@ -1,0 +1,64 @@
+name: Postar shorts
+
+on:
+  schedule:
+    # 22:07 e 22:41 UTC = 19:07 e 19:41 em Brasília. A segunda passada só refaz o que falhou.
+    - cron: "7 22 * * *"
+    - cron: "41 22 * * *"
+  workflow_dispatch:
+    inputs:
+      ep:
+        description: "EP (vazio = o que estiver vencido)"
+        required: false
+      so:
+        description: "Só estas redes (ex.: youtube,instagram,tiktok)"
+        required: false
+      teste:
+        description: "Teste (YouTube privado e apagado, Instagram sem publicar)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: postar
+  cancel-in-progress: false
+
+jobs:
+  postar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests cryptography
+      - name: Postar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          TT_CLIENT_KEY: ${{ secrets.TT_CLIENT_KEY }}
+          TT_CLIENT_SECRET: ${{ secrets.TT_CLIENT_SECRET }}
+          TOKEN_KEY: ${{ secrets.TOKEN_KEY }}
+          IN_EP: ${{ inputs.ep }}
+          IN_SO: ${{ inputs.so }}
+          IN_TESTE: ${{ inputs.teste }}
+        run: |
+          args=()
+          [ -n "$IN_EP" ] && args+=(--ep "$IN_EP")
+          [ -n "$IN_SO" ] && args+=(--so "$IN_SO")
+          [ "$IN_TESTE" = "true" ] && args+=(--teste)
+          python post.py "${args[@]}"
+      - name: Salvar estado
+        if: always()
+        run: |
+          git config user.name "robo-shorts"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add estado.json tiktok_token.enc 2>/dev/null || git add estado.json
+          git diff --cached --quiet || { git commit -m "estado $(date -u +%F)" && git push; }
