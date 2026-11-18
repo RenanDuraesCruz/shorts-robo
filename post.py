@@ -237,7 +237,12 @@ def tiktok(item, teste, escolhas=None):
         post_info["disable_stitch"] |= bool(info.get("stitch_disabled"))
         post_info["video_cover_timestamp_ms"] = 1000
         j = _tt_post("/post/publish/video/init/", tok, {"post_info": post_info, "source_info": fonte})
-    else:
+        if str(j.get("error", {}).get("code", "")).startswith("unaudited"):
+            # app ainda sem auditoria e conta pública: o TikTok recusa o post direto.
+            # Em vez de perder o EP, manda para a caixa de entrada (rascunho).
+            log("TikTok recusou o post direto (app sem auditoria):", j["error"].get("code"), "-> rascunho")
+            direto = False
+    if not direto:
         j = _tt_post("/post/publish/inbox/video/init/", tok, {"source_info": fonte})
     if j.get("error", {}).get("code") != "ok":
         raise RuntimeError(f"TikTok início: {j}")
