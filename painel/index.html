@@ -206,6 +206,7 @@ const T = {
     needPrivacy:"Escolha quem pode ver o vídeo.", tooLong:"Este vídeo passa do tempo máximo permitido para a sua conta ({s} s).",
     cantPost:"O TikTok não está aceitando novos posts desta conta agora. Tente mais tarde.",
     duration:"Duração: ", connectedOk:"TikTok conectado!", loading:"Carregando…", sending:"Enviando…",
+    reconnect:"Faltam permissões neste login. Clique em \"Continuar com o TikTok\" para conectar de novo.",
     epLabel:"EP ", runOk:"sucesso", runFail:"falhou", runGoing:"em andamento", runSched:"agendado", runManual:"manual",
   },
   en: {
@@ -233,6 +234,7 @@ const T = {
     needPrivacy:"Choose who can view the video.", tooLong:"This video is longer than the maximum allowed for your account ({s} s).",
     cantPost:"TikTok is not accepting new posts from this account right now. Please try again later.",
     duration:"Duration: ", connectedOk:"TikTok connected!", loading:"Loading…", sending:"Sending…",
+    reconnect:"Some permissions are missing. Click \"Continue with TikTok\" to connect again.",
     epLabel:"EP ", runOk:"success", runFail:"failed", runGoing:"running", runSched:"scheduled", runManual:"manual",
   },
 };
@@ -310,7 +312,12 @@ function desenharPerfil() {
   $("ttUser").href = u.profile_deep_link || "#";
   $("ttBio").textContent = u.bio_description || "";
   $("ttEscopos").textContent = t("scopes") + (P.escopos || "").split(",").join(", ");
-  if (P.erro_usuario || P.erro_criador) $("ttErro").textContent = JSON.stringify(P.erro_usuario || P.erro_criador);
+  const e = P.erro_usuario || P.erro_criador;
+  if (e) {
+    // faltou alguma permissão (ex.: login antigo): mostra o botão para conectar de novo
+    $("ttOff").classList.remove("hide");
+    $("ttErro").textContent = e.code === "scope_not_authorized" ? t("reconnect") : JSON.stringify(e);
+  }
 }
 
 function abrir(ep) {
