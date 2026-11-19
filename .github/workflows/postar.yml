@@ -2,9 +2,10 @@ name: Postar shorts
 
 on:
   schedule:
-    # 22:07 e 22:41 UTC = 19:07 e 19:41 em Brasília. A segunda passada só refaz o que falhou.
-    - cron: "7 22 * * *"
-    - cron: "41 22 * * *"
+    # 19:07 a 23:37 em Brasília, a cada 30 min. O GitHub atrasa/pula disparos agendados;
+    # cada passada só posta o que venceu e ainda não saiu (estado.json), então não duplica.
+    - cron: "7,37 22-23 * * *"
+    - cron: "7,37 0-2 * * *"
   workflow_dispatch:
     inputs:
       ep:
