@@ -1,4 +1,4 @@
-// Gatilho reserva do robô: a Vercel chama isto 1x/dia (vercel.json -> crons, 22h UTC = 19h Brasília,
+// Gatilho reserva do robô: a Vercel chama isto 1x/dia (vercel.json -> crons, 20h UTC = 17h Brasília,
 // minuto aproximado no plano Hobby). O agendamento do GitHub atrasa ou pula; o robô só posta o que
 // venceu e ainda não saiu (estado.json), então rodar junto com o GitHub não duplica.
 const { env, dispararRobo } = require("./_lib");
