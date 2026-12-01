@@ -3,17 +3,22 @@
 Rodar no PC: python montar_agenda.py. Os vídeos vão no release "videos" como epNN.mp4;
 os que passam de 290 MB têm cópia epNN_ig.mp4 para o Instagram (limite de 300 MB).
 """
-import csv, json, os
+import csv, json, os, re, datetime as dt
 from pathlib import Path
+
+# 3 por dia no Instagram e no TikTok, a partir de INICIO (as datas do CSV são ignoradas)
+HORARIOS = ["09:00", "13:00", "20:00"]
+INICIO = dt.date(2026, 12, 2)
 
 CSV = Path(r"E:\Canal Ok\Edições\Cobblemon Monotype Ground\03. Upload\Shorts\postagens.csv")
 ASSETS = Path(r"E:\shorts_tmp\robo_assets")
 agenda = []
 with open(CSV, encoding="utf-8-sig", newline="") as f:
-    for row in csv.DictReader(f, delimiter=";"):
+    for n, row in enumerate(csv.DictReader(f, delimiter=";")):
         ep = int(row["ep"])
-        item = {"ep": ep, "quando": row["data_brasilia"].replace(" ", "T") + ":00-03:00",
-                "arquivo": f"ep{ep:02d}.mp4", "titulo": row["titulo_youtube"], "legenda": row["legenda"],
+        dia = INICIO + dt.timedelta(days=n // len(HORARIOS))
+        item = {"ep": ep, "quando": f"{dia.isoformat()}T{HORARIOS[n % len(HORARIOS)]}:00-03:00",
+                "arquivo": f"ep{ep:02d}.mp4", "titulo": row["titulo_youtube"], "legenda": re.sub(r"Continua no EP (\d+) amanhã!", r"Continua no EP \1!", row["legenda"]),
                 "capa_s": 4}  # capa = quadro do segundo 4 (só esta série)
         if (ASSETS / f"ep{ep:02d}_ig.mp4").exists():
             item["arquivo_ig"] = f"ep{ep:02d}_ig.mp4"

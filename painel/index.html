@@ -102,7 +102,7 @@
     <p class="mut" data-t="scheduleText"></p>
     <div class="scroll">
       <table class="tbl">
-        <thead><tr><th>EP</th><th data-t="date"></th><th data-t="title"></th><th>YouTube</th><th>Instagram</th><th>TikTok</th><th></th></tr></thead>
+        <thead><tr><th>EP</th><th data-t="date"></th><th data-t="title"></th><th>Instagram</th><th>TikTok</th><th></th></tr></thead>
         <tbody id="linhas"></tbody>
       </table>
     </div>
@@ -185,7 +185,7 @@ const T = {
     loginTitle:"Entrar no painel", password:"Senha", enter:"Entrar", logout:"Sair", wrongPass:"Senha errada.",
     ttAccount:"Conta do TikTok", ttOffText:"Conecte sua conta do TikTok para publicar os episódios por aqui.",
     ttConnect:"Continuar com o TikTok", ttDisconnect:"Desconectar", scopes:"Permissões concedidas: ",
-    schedule:"Agenda dos episódios", scheduleText:"Um episódio por dia às 17h (Brasília). YouTube e Instagram são publicados automaticamente pelo robô.",
+    schedule:"Agenda dos episódios", scheduleText:"Três episódios por dia: 9h, 13h e 20h (Brasília). O Instagram é publicado automaticamente pelo robô; no TikTok o vídeo vai para a caixa de entrada, a menos que você o agende aqui.",
     date:"Data", title:"Título", posted:"publicado", pending:"aguardando", draftSent:"rascunho enviado",
     scheduledTT:"agendado", tiktokBtn:"Postar no TikTok", runs:"Execuções recentes do robô",
     postingTo:"Publicando em", caption:"Legenda", whoCanView:"Quem pode ver este vídeo",
@@ -213,7 +213,7 @@ const T = {
     loginTitle:"Sign in to the dashboard", password:"Password", enter:"Sign in", logout:"Sign out", wrongPass:"Wrong password.",
     ttAccount:"TikTok account", ttOffText:"Connect your TikTok account to publish the episodes from here.",
     ttConnect:"Continue with TikTok", ttDisconnect:"Disconnect", scopes:"Granted permissions: ",
-    schedule:"Episode schedule", scheduleText:"One episode per day at 5 PM (Brasília). YouTube and Instagram are published automatically by the bot.",
+    schedule:"Episode schedule", scheduleText:"Three episodes per day: 9 AM, 1 PM and 8 PM (Brasília). Instagram is published automatically by the bot; TikTok videos go to the inbox unless you schedule them here.",
     date:"Date", title:"Title", posted:"posted", pending:"waiting", draftSent:"draft sent",
     scheduledTT:"scheduled", tiktokBtn:"Post to TikTok", runs:"Recent bot runs",
     postingTo:"Posting to", caption:"Caption", whoCanView:"Who can view this video",
@@ -288,10 +288,9 @@ function statusTT(ep) {
 function desenharAgenda() {
   $("linhas").innerHTML = D.agenda.map((i) => {
     const s = D.estado[i.ep] || {};
-    const yt = s.youtube ? `<a class="chip ok" href="https://youtube.com/shorts/${esc(s.youtube)}" target="_blank" rel="noopener">${t("posted")} ↗</a>` : `<span class="chip">${t("pending")}</span>`;
     const ig = s.instagram ? `<span class="chip ok">${t("posted")}</span>` : `<span class="chip">${t("pending")}</span>`;
     return `<tr><td><strong>${i.ep}</strong></td><td>${esc(dataFmt(i.quando))}</td><td class="t">${esc(i.titulo.split(" | ")[1] || i.titulo)}</td>
-      <td>${yt}</td><td>${ig}</td><td>${statusTT(i.ep)}</td>
+      <td>${ig}</td><td>${statusTT(i.ep)}</td>
       <td><button data-ep="${i.ep}" ${P && P.conectado ? "" : "disabled"}>${t("tiktokBtn")}</button></td></tr>`;
   }).join("");
   $("linhas").querySelectorAll("button[data-ep]").forEach((b) => b.onclick = () => abrir(Number(b.dataset.ep)));

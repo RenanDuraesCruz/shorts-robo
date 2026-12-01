@@ -1,4 +1,6 @@
-"""Robô que posta os shorts agendados: YouTube Shorts, Instagram Reels e TikTok (rascunho).
+"""Robô que posta os shorts agendados: Instagram Reels e TikTok, 3 por dia (9h, 13h e 20h).
+
+Desde 01/12/2026 o YouTube saiu da rotina (o código ficou só para uso manual: --so youtube).
 
 Roda no GitHub Actions (.github/workflows/postar.yml), duas vezes por noite.
 Para cada rede, posta o episódio mais antigo de agenda.json cuja hora já passou e que
@@ -37,7 +39,7 @@ ESTADO_P = AQUI / "estado.json"
 TT_TOKEN_P = AQUI / "tiktok_token.enc"
 GRAPH = "https://graph.facebook.com/v23.0"
 TT_API = "https://open.tiktokapis.com/v2"
-REDES = ["youtube", "instagram", "tiktok"]
+REDES = ["instagram", "tiktok"]  # YouTube só com --so youtube
 YT_TAGS = ["minecraft", "cobblemon", "pokemon", "minecraft pokemon", "100 dias",
            "tipo terra", "desafio", "shorts"]
 
