@@ -2,11 +2,11 @@
 const { env, logado, cookies, fernetCifrar, gravarArquivo, TT, TT_ARQ, TT_REDIRECT } = require("./_lib");
 
 module.exports = async (req, res) => {
-  if (!logado(req)) return res.redirect(302, "/?erro=" + encodeURIComponent("Entre no painel antes de conectar o TikTok."));
+  if (!logado(req)) return res.redirect(302, "/painel?erro=" + encodeURIComponent("Entre no painel antes de conectar o TikTok."));
   const { code, state, error, error_description } = req.query;
-  if (error) return res.redirect(302, "/?erro=" + encodeURIComponent(`TikTok: ${error_description || error}`));
+  if (error) return res.redirect(302, "/painel?erro=" + encodeURIComponent(`TikTok: ${error_description || error}`));
   if (!state || state !== cookies(req).tt_state) {
-    return res.redirect(302, "/?erro=" + encodeURIComponent("Login do TikTok expirou. Tente de novo."));
+    return res.redirect(302, "/painel?erro=" + encodeURIComponent("Login do TikTok expirou. Tente de novo."));
   }
   try {
     const r = await fetch(`${TT}/oauth/token/`, {
@@ -22,8 +22,8 @@ module.exports = async (req, res) => {
     j.obtido = new Date().toISOString();
     await gravarArquivo(TT_ARQ, fernetCifrar(JSON.stringify(j)), "TikTok: conectado pelo painel");
     res.setHeader("Set-Cookie", "tt_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
-    res.redirect(302, "/?tiktok=conectado");
+    res.redirect(302, "/painel?tiktok=conectado");
   } catch (e) {
-    res.redirect(302, "/?erro=" + encodeURIComponent("TikTok recusou o login: " + String(e.message || e).slice(0, 300)));
+    res.redirect(302, "/painel?erro=" + encodeURIComponent("TikTok recusou o login: " + String(e.message || e).slice(0, 300)));
   }
 };

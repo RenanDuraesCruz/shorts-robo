@@ -3,415 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Postiz Renan</title>
-<link rel="icon" href="/icon.png">
+<title>Postiz Renan – agendador de vídeos curtos | short-video scheduler</title>
+<meta name="description" content="Postiz Renan schedules and publishes a creator's own short videos to TikTok and Instagram.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/icon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --tx:#1b1d22; --mut:#667085; --bd:#e3e6eb; --ac:#fe2c55; --ok:#12a150; --warn:#c77700; --err:#d92d20; --chip:#eef0f3; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#181b21; --tx:#e9ebef; --mut:#98a2b3; --bd:#2a2f38; --chip:#232831; } }
+  :root { --bg:#f6f7f9; --card:#fff; --tx:#1b1d22; --mut:#5b6474; --bd:#e3e6eb; --ac:#fe2c55; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#181b21; --tx:#e9ebef; --mut:#a3adbd; --bd:#2a2f38; } }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--tx); }
-  header { display:flex; align-items:center; gap:12px; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--bd); position:sticky; top:0; z-index:5; }
-  header img { width:32px; height:32px; border-radius:8px; }
-  header h1 { font-size:17px; margin:0; flex:1; }
-  main { max-width:1100px; margin:0 auto; padding:20px 16px 60px; display:grid; gap:18px; }
-  .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:18px; }
-  .card h2 { margin:0 0 12px; font-size:16px; }
-  button, .btn { font:inherit; border:1px solid var(--bd); background:var(--card); color:var(--tx); padding:8px 14px; border-radius:10px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px; }
-  button.pri, .btn.pri { background:var(--ac); border-color:var(--ac); color:#fff; font-weight:600; }
-  button:disabled { opacity:.45; cursor:not-allowed; }
-  .lang button { padding:4px 9px; font-size:13px; }
-  .lang button.on { background:var(--chip); font-weight:700; }
-  .mut { color:var(--mut); font-size:13px; }
-  .row { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
-  .avatar { width:64px; height:64px; border-radius:50%; object-fit:cover; background:var(--chip); }
-  .chip { display:inline-block; padding:2px 9px; border-radius:99px; background:var(--chip); font-size:12.5px; white-space:nowrap; }
-  .chip.ok { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); }
-  .chip.warn { background:color-mix(in srgb,var(--warn) 18%,transparent); color:var(--warn); }
-  .chip.err { background:color-mix(in srgb,var(--err) 16%,transparent); color:var(--err); }
-  .tbl { width:100%; border-collapse:collapse; }
-  .tbl th, .tbl td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--bd); vertical-align:middle; }
-  .tbl th { font-size:12.5px; color:var(--mut); font-weight:600; }
-  .tbl td.t { max-width:360px; }
-  .scroll { overflow-x:auto; }
-  .banner { padding:12px 14px; border-radius:10px; }
-  .banner.ok { background:color-mix(in srgb,var(--ok) 14%,var(--card)); }
-  .banner.err { background:color-mix(in srgb,var(--err) 14%,var(--card)); }
-  #login { max-width:360px; margin:12vh auto; }
-  input[type=password], textarea, select { width:100%; font:inherit; padding:9px 11px; border-radius:10px; border:1px solid var(--bd); background:var(--bg); color:var(--tx); }
-  textarea { min-height:130px; resize:vertical; }
-  dialog { border:none; border-radius:16px; padding:0; width:min(920px,96vw); background:var(--card); color:var(--tx); }
-  dialog::backdrop { background:rgba(0,0,0,.55); }
-  .dlg { display:grid; grid-template-columns:300px 1fr; gap:22px; padding:20px; }
-  @media (max-width:760px) { .dlg { grid-template-columns:1fr; } }
-  .dlg video { width:100%; aspect-ratio:9/16; background:#000; border-radius:12px; }
-  .fld { margin-bottom:14px; }
-  .fld > label, .lbl { display:block; font-weight:600; margin-bottom:6px; }
-  .chk { display:flex; gap:18px; flex-wrap:wrap; }
-  .chk label { display:flex; gap:6px; align-items:center; }
-  .sw { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .box { border:1px solid var(--bd); border-radius:10px; padding:12px; margin-top:8px; }
-  .acoes { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
-  .hide { display:none !important; }
+  body { margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--tx); }
   a { color:var(--ac); }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--bd); }
+  header img { width:36px; height:36px; border-radius:8px; }
+  header strong { font-size:18px; flex:1; }
+  .btn { display:inline-block; padding:9px 16px; border-radius:10px; border:1px solid var(--bd); color:var(--tx); text-decoration:none; font-weight:600; background:var(--card); }
+  .btn.pri { background:var(--ac); border-color:var(--ac); color:#fff; }
+  .lang button { font:inherit; font-size:13px; padding:4px 9px; border:1px solid var(--bd); background:var(--card); color:var(--tx); border-radius:8px; cursor:pointer; }
+  .lang button.on { font-weight:700; }
+  main { max-width:960px; margin:0 auto; padding:40px 18px 60px; }
+  .hero { display:grid; grid-template-columns:200px 1fr; gap:32px; align-items:center; margin-bottom:44px; }
+  .hero img { width:200px; height:200px; border-radius:36px; box-shadow:0 8px 28px rgba(0,0,0,.18); }
+  @media (max-width:680px) { .hero { grid-template-columns:1fr; text-align:center; } .hero img { margin:0 auto; width:150px; height:150px; } }
+  h1 { font-size:34px; line-height:1.2; margin:0 0 12px; }
+  .lead { font-size:18px; color:var(--mut); margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; margin-bottom:40px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:18px; }
+  .card h3 { margin:0 0 6px; font-size:17px; }
+  .card p { margin:0; color:var(--mut); font-size:15px; }
+  h2 { font-size:22px; margin:0 0 14px; }
+  ol { padding-left:22px; } ol li { margin-bottom:8px; }
+  footer { border-top:1px solid var(--bd); padding:22px 18px; text-align:center; color:var(--mut); font-size:14px; }
+  footer a { margin:0 8px; }
+  [data-l] { display:none; } html[lang="pt-BR"] [data-l="pt"], html[lang="en"] [data-l="en"] { display:revert; }
 </style>
 </head>
 <body>
-
-<section id="login" class="card hide">
-  <h2 data-t="loginTitle"></h2>
-  <form id="fLogin">
-    <input type="password" id="senha" autocomplete="current-password" data-ph="password">
-    <div class="acoes"><button class="pri" data-t="enter"></button></div>
-    <p id="loginErr" class="mut"></p>
-  </form>
-</section>
-
-<div id="app" class="hide">
 <header>
-  <img src="/icon.png" alt="">
-  <h1>Postiz Renan</h1>
-  <span class="lang"><button data-lang="pt">PT</button><button data-lang="en">EN</button></span>
-  <button id="btnSair" data-t="logout"></button>
+  <img src="/icon.png" alt="Postiz Renan">
+  <strong>Postiz Renan</strong>
+  <span class="lang"><button data-set="pt">PT</button> <button data-set="en">EN</button></span>
+  <a class="btn" href="/painel"><span data-l="pt">Entrar</span><span data-l="en">Sign in</span></a>
 </header>
+
 <main>
-  <div id="aviso" class="banner hide"></div>
-
-  <section class="card" id="cardTT">
-    <h2 data-t="ttAccount"></h2>
-    <div id="ttOff" class="hide">
-      <p class="mut" data-t="ttOffText"></p>
-      <a class="btn pri" href="/api/tiktok?acao=entrar" data-t="ttConnect"></a>
-    </div>
-    <div id="ttOn" class="hide">
-      <div class="row">
-        <img id="ttAvatar" class="avatar" alt="">
-        <div style="flex:1;min-width:200px">
-          <div style="font-size:18px;font-weight:700"><span id="ttNome"></span> <span id="ttVerif" class="chip hide">✔</span></div>
-          <div><a id="ttUser" target="_blank" rel="noopener"></a></div>
-          <div id="ttBio" class="mut"></div>
-        </div>
-        <button id="btnTTSair" data-t="ttDisconnect"></button>
-      </div>
-      <p class="mut" id="ttEscopos"></p>
-    </div>
-    <p id="ttErro" class="mut"></p>
-  </section>
-
-  <section class="card">
-    <h2 data-t="schedule"></h2>
-    <p class="mut" data-t="scheduleText"></p>
-    <div class="scroll">
-      <table class="tbl">
-        <thead><tr><th>EP</th><th data-t="date"></th><th data-t="title"></th><th>Instagram</th><th>TikTok</th><th></th></tr></thead>
-        <tbody id="linhas"></tbody>
-      </table>
+  <section class="hero">
+    <img src="/icon.png" alt="Postiz Renan">
+    <div>
+      <h1 data-l="pt">Seus vídeos curtos publicados na hora certa, sozinhos.</h1>
+      <h1 data-l="en">Your short videos, published on time, automatically.</h1>
+      <p class="lead" data-l="pt">O Postiz Renan agenda e publica os vídeos do próprio criador no TikTok e no Instagram. Você monta a agenda uma vez; a ferramenta posta cada episódio no horário marcado, com legenda, capa e configurações de privacidade escolhidas por você.</p>
+      <p class="lead" data-l="en">Postiz Renan schedules and publishes a creator's own videos to TikTok and Instagram. Build the schedule once; the tool posts each episode at its time, with the caption, cover and privacy settings you chose.</p>
+      <a class="btn pri" href="/painel"><span data-l="pt">Abrir o painel</span><span data-l="en">Open the dashboard</span></a>
     </div>
   </section>
 
+  <section class="grid">
+    <div class="card">
+      <h3 data-l="pt">Agenda de episódios</h3><h3 data-l="en">Episode schedule</h3>
+      <p data-l="pt">Veja todos os episódios, a data e a hora de cada um e o que já foi publicado em cada rede.</p>
+      <p data-l="en">See every episode, its date and time, and what has already been published on each network.</p>
+    </div>
+    <div class="card">
+      <h3 data-l="pt">Login oficial do TikTok</h3><h3 data-l="en">Official TikTok login</h3>
+      <p data-l="pt">A conta é conectada pelo Login Kit do TikTok. O titular vê o próprio perfil e pode desconectar quando quiser.</p>
+      <p data-l="en">The account is connected through TikTok Login Kit. The owner sees their profile and can disconnect at any time.</p>
+    </div>
+    <div class="card">
+      <h3 data-l="pt">Publicação com controle</h3><h3 data-l="en">Publishing you control</h3>
+      <p data-l="pt">Antes de postar, o criador revisa o vídeo, edita a legenda e escolhe privacidade, comentários, Duet e Stitch.</p>
+      <p data-l="en">Before posting, the creator previews the video, edits the caption and picks privacy, comments, Duet and Stitch.</p>
+    </div>
+    <div class="card">
+      <h3 data-l="pt">TikTok e Instagram</h3><h3 data-l="en">TikTok and Instagram</h3>
+      <p data-l="pt">O mesmo episódio sai nas duas redes no horário marcado, sem precisar abrir o celular.</p>
+      <p data-l="en">The same episode goes out on both networks at the scheduled time, without opening the phone.</p>
+    </div>
+  </section>
+
   <section class="card">
-    <h2 data-t="runs"></h2>
-    <div id="execs" class="mut"></div>
+    <h2 data-l="pt">Como funciona</h2><h2 data-l="en">How it works</h2>
+    <ol data-l="pt">
+      <li>Entre no painel e conecte sua conta do TikTok pelo login oficial.</li>
+      <li>Confira a agenda de episódios e abra o vídeo que quer publicar.</li>
+      <li>Revise a legenda e as opções de privacidade e interação.</li>
+      <li>Publique agora ou deixe agendado: o vídeo sai no horário marcado.</li>
+    </ol>
+    <ol data-l="en">
+      <li>Sign in to the dashboard and connect your TikTok account with the official login.</li>
+      <li>Check the episode schedule and open the video you want to publish.</li>
+      <li>Review the caption and the privacy and interaction options.</li>
+      <li>Publish now or leave it scheduled: the video goes out at its time.</li>
+    </ol>
   </section>
 </main>
-</div>
 
-<dialog id="dlg">
-  <form method="dialog" id="fPost">
-    <div class="dlg">
-      <div>
-        <video id="prev" controls playsinline preload="metadata"></video>
-        <p class="mut" id="durInfo"></p>
-      </div>
-      <div>
-        <div class="sw"><h2 style="margin:0" id="dlgTitulo"></h2><button value="cancel" formnovalidate>✕</button></div>
-        <div class="row" style="margin:12px 0 16px">
-          <img id="crAvatar" class="avatar" style="width:40px;height:40px" alt="">
-          <div><div class="mut" data-t="postingTo"></div><strong id="crNome"></strong></div>
-        </div>
-        <p id="crBloqueio" class="banner err hide"></p>
-
-        <div class="fld">
-          <label for="legenda" data-t="caption"></label>
-          <textarea id="legenda" maxlength="2200"></textarea>
-        </div>
-
-        <div class="fld">
-          <label for="priv" data-t="whoCanView"></label>
-          <select id="priv"></select>
-          <div id="privNota" class="mut"></div>
-        </div>
-
-        <div class="fld">
-          <span class="lbl" data-t="allowUsers"></span>
-          <div class="chk">
-            <label><input type="checkbox" id="pCom"> <span data-t="comment"></span></label>
-            <label><input type="checkbox" id="pDue"> <span data-t="duet"></span></label>
-            <label><input type="checkbox" id="pSti"> <span data-t="stitch"></span></label>
-          </div>
-          <div id="interNota" class="mut"></div>
-        </div>
-
-        <div class="fld">
-          <div class="sw">
-            <span class="lbl" style="margin:0" data-t="disclose"></span>
-            <input type="checkbox" id="divulgar" style="width:20px;height:20px">
-          </div>
-          <div class="mut" data-t="discloseHelp"></div>
-          <div id="divBox" class="box hide">
-            <label class="row" style="gap:8px"><input type="checkbox" id="seuNegocio"> <span><strong data-t="yourBrand"></strong><br><span class="mut" data-t="yourBrandHelp"></span></span></label>
-            <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="parceria"> <span><strong data-t="branded"></strong><br><span class="mut" data-t="brandedHelp"></span></span></label>
-            <p id="rotulo" class="chip warn hide" style="margin-top:10px"></p>
-          </div>
-        </div>
-
-        <p class="mut" id="declaracao"></p>
-        <p id="postErro" class="banner err hide"></p>
-        <p id="postOk" class="banner ok hide"></p>
-
-        <div class="acoes">
-          <button type="button" class="pri" id="bAgora" data-t="postNow"></button>
-          <button type="button" id="bAgendar"></button>
-          <button type="button" id="bRascunho" data-t="draft"></button>
-        </div>
-        <p class="mut" data-t="draftHelp"></p>
-      </div>
-    </div>
-  </form>
-</dialog>
+<footer>
+  © 2026 Postiz Renan ·
+  <a href="/privacidade"><span data-l="pt">Política de Privacidade</span><span data-l="en">Privacy Policy</span></a>
+  <a href="/termos"><span data-l="pt">Termos de Serviço</span><span data-l="en">Terms of Service</span></a>
+  <a href="mailto:contatorenanduraes@gmail.com"><span data-l="pt">Contato</span><span data-l="en">Contact</span></a>
+</footer>
 
 <script>
-const T = {
-  pt: {
-    loginTitle:"Entrar no painel", password:"Senha", enter:"Entrar", logout:"Sair", wrongPass:"Senha errada.",
-    ttAccount:"Conta do TikTok", ttOffText:"Conecte sua conta do TikTok para publicar os episódios por aqui.",
-    ttConnect:"Continuar com o TikTok", ttDisconnect:"Desconectar", scopes:"Permissões concedidas: ",
-    schedule:"Agenda dos episódios", scheduleText:"Três episódios por dia: 9h, 13h e 20h (Brasília). O Instagram é publicado automaticamente pelo robô; no TikTok o vídeo vai para a caixa de entrada, a menos que você o agende aqui.",
-    date:"Data", title:"Título", posted:"publicado", pending:"aguardando", draftSent:"rascunho enviado",
-    scheduledTT:"agendado", tiktokBtn:"Postar no TikTok", runs:"Execuções recentes do robô",
-    postingTo:"Publicando em", caption:"Legenda", whoCanView:"Quem pode ver este vídeo",
-    selectPh:"Selecione…", PUBLIC_TO_EVERYONE:"Todos", MUTUAL_FOLLOW_FRIENDS:"Amigos (seguidores mútuos)",
-    FOLLOWER_OF_CREATOR:"Seguidores", SELF_ONLY:"Somente eu",
-    allowUsers:"Permitir que os usuários façam", comment:"Comentários", duet:"Dueto", stitch:"Stitch",
-    disabledByCreator:"Desativado nas configurações da sua conta do TikTok: ",
-    disclose:"Divulgar conteúdo do vídeo", discloseHelp:"Ative se o vídeo promove você, uma marca, um produto ou um serviço.",
-    yourBrand:"Sua marca", yourBrandHelp:"Você está promovendo você mesmo ou seu próprio negócio.",
-    branded:"Conteúdo de marca", brandedHelp:"Você está promovendo outra marca ou um terceiro.",
-    labelPromo:"Seu vídeo será rotulado como \"Conteúdo promocional\".", labelPaid:"Seu vídeo será rotulado como \"Parceria paga\".",
-    chooseOne:"Você precisa indicar se o conteúdo promove você, um terceiro ou ambos.",
-    brandedNoPrivate:"Conteúdo de marca não pode ter a visibilidade \"Somente eu\".",
-    declMusic:"Ao publicar, você concorda com a <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Confirmação de Uso de Música</a> do TikTok.",
-    declBranded:"Ao publicar, você concorda com a <a href=\"https://www.tiktok.com/legal/page/global/bc-policy/en\" target=\"_blank\" rel=\"noopener\">Política de Conteúdo de Marca</a> e com a <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Confirmação de Uso de Música</a> do TikTok.",
-    postNow:"Publicar agora", scheduleFor:"Agendar para ", draft:"Enviar como rascunho",
-    draftHelp:"Rascunho: o vídeo vai para a caixa de entrada do app do TikTok, e você termina e publica por lá.",
-    needPrivacy:"Escolha quem pode ver o vídeo.", tooLong:"Este vídeo passa do tempo máximo permitido para a sua conta ({s} s).",
-    cantPost:"O TikTok não está aceitando novos posts desta conta agora. Tente mais tarde.",
-    duration:"Duração: ", connectedOk:"TikTok conectado!", loading:"Carregando…", sending:"Enviando…",
-    reconnect:"Faltam permissões neste login. Clique em \"Continuar com o TikTok\" para conectar de novo.",
-    epLabel:"EP ", runOk:"sucesso", runFail:"falhou", runGoing:"em andamento", runSched:"agendado", runManual:"manual",
-  },
-  en: {
-    loginTitle:"Sign in to the dashboard", password:"Password", enter:"Sign in", logout:"Sign out", wrongPass:"Wrong password.",
-    ttAccount:"TikTok account", ttOffText:"Connect your TikTok account to publish the episodes from here.",
-    ttConnect:"Continue with TikTok", ttDisconnect:"Disconnect", scopes:"Granted permissions: ",
-    schedule:"Episode schedule", scheduleText:"Three episodes per day: 9 AM, 1 PM and 8 PM (Brasília). Instagram is published automatically by the bot; TikTok videos go to the inbox unless you schedule them here.",
-    date:"Date", title:"Title", posted:"posted", pending:"waiting", draftSent:"draft sent",
-    scheduledTT:"scheduled", tiktokBtn:"Post to TikTok", runs:"Recent bot runs",
-    postingTo:"Posting to", caption:"Caption", whoCanView:"Who can view this video",
-    selectPh:"Select…", PUBLIC_TO_EVERYONE:"Everyone", MUTUAL_FOLLOW_FRIENDS:"Friends (mutual followers)",
-    FOLLOWER_OF_CREATOR:"Followers", SELF_ONLY:"Only me",
-    allowUsers:"Allow users to", comment:"Comment", duet:"Duet", stitch:"Stitch",
-    disabledByCreator:"Turned off in your TikTok account settings: ",
-    disclose:"Disclose video content", discloseHelp:"Turn on to disclose that this video promotes yourself, a brand, product or service.",
-    yourBrand:"Your brand", yourBrandHelp:"You are promoting yourself or your own business.",
-    branded:"Branded content", brandedHelp:"You are promoting another brand or a third party.",
-    labelPromo:"Your video will be labeled as \"Promotional content\".", labelPaid:"Your video will be labeled as \"Paid partnership\".",
-    chooseOne:"You need to indicate if your content promotes yourself, a third party, or both.",
-    brandedNoPrivate:"Branded content visibility cannot be set to \"Only me\".",
-    declMusic:"By posting, you agree to TikTok's <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Music Usage Confirmation</a>.",
-    declBranded:"By posting, you agree to TikTok's <a href=\"https://www.tiktok.com/legal/page/global/bc-policy/en\" target=\"_blank\" rel=\"noopener\">Branded Content Policy</a> and <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Music Usage Confirmation</a>.",
-    postNow:"Post now", scheduleFor:"Schedule for ", draft:"Send as draft",
-    draftHelp:"Draft: the video goes to your TikTok app inbox, where you finish and post it.",
-    needPrivacy:"Choose who can view the video.", tooLong:"This video is longer than the maximum allowed for your account ({s} s).",
-    cantPost:"TikTok is not accepting new posts from this account right now. Please try again later.",
-    duration:"Duration: ", connectedOk:"TikTok connected!", loading:"Loading…", sending:"Sending…",
-    reconnect:"Some permissions are missing. Click \"Continue with TikTok\" to connect again.",
-    epLabel:"EP ", runOk:"success", runFail:"failed", runGoing:"running", runSched:"scheduled", runManual:"manual",
-  },
-};
-let lang = "pt";
-try { lang = localStorage.getItem("lang") || (navigator.language.startsWith("pt") ? "pt" : "en"); } catch (e) {}
-const t = (k) => (T[lang] && T[lang][k]) || k;
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
-let D = null, P = null, epAtual = null;
-
-function traduzir() {
-  document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
-  document.querySelectorAll("[data-t]").forEach((el) => el.textContent = t(el.dataset.t));
-  document.querySelectorAll("[data-ph]").forEach((el) => el.placeholder = t(el.dataset.ph));
-  document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
-  if (D) desenharAgenda();
-  if (P) desenharPerfil();
-  if (epAtual) prepararDialogo(false);
-}
-document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
-  lang = b.dataset.lang; try { localStorage.setItem("lang", lang); } catch (e) {} traduzir();
-});
-
-async function api(url, opts) {
-  const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
-  if (r.status === 401) { mostrarLogin(); throw new Error("login"); }
-  const j = r.status === 204 ? {} : await r.json();
-  if (!r.ok) throw new Error(j.erro || r.status);
-  return j;
-}
-function mostrarLogin() { $("app").classList.add("hide"); $("login").classList.remove("hide"); $("senha").focus(); }
-$("fLogin").onsubmit = async (e) => {
-  e.preventDefault();
-  const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha: $("senha").value }) });
-  if (r.ok) { $("login").classList.add("hide"); iniciar(); } else $("loginErr").textContent = t("wrongPass");
-};
-$("btnSair").onclick = async () => { await fetch("/api/login", { method: "DELETE" }); location.href = "/"; };
-
-function aviso(texto, tipo) { const a = $("aviso"); a.className = "banner " + tipo; a.textContent = texto; }
-
-function dataFmt(iso) {
-  const d = new Date(iso);
-  return d.toLocaleString(lang === "pt" ? "pt-BR" : "en-US", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-function statusTT(ep) {
-  const s = (D.estado[ep] || {}).tiktok, c = D.tiktok[ep];
-  if (s) return `<span class="chip ok">${c && c.modo !== "rascunho" ? t("posted") : t("draftSent")}</span>`;
-  if (c && c.modo === "agendar") return `<span class="chip warn">${t("scheduledTT")}</span>`;
-  return `<span class="chip">${t("pending")}</span>`;
-}
-function desenharAgenda() {
-  $("linhas").innerHTML = D.agenda.map((i) => {
-    const s = D.estado[i.ep] || {};
-    const ig = s.instagram ? `<span class="chip ok">${t("posted")}</span>` : `<span class="chip">${t("pending")}</span>`;
-    return `<tr><td><strong>${i.ep}</strong></td><td>${esc(dataFmt(i.quando))}</td><td class="t">${esc(i.titulo.split(" | ")[1] || i.titulo)}</td>
-      <td>${ig}</td><td>${statusTT(i.ep)}</td>
-      <td><button data-ep="${i.ep}" ${P && P.conectado ? "" : "disabled"}>${t("tiktokBtn")}</button></td></tr>`;
-  }).join("");
-  $("linhas").querySelectorAll("button[data-ep]").forEach((b) => b.onclick = () => abrir(Number(b.dataset.ep)));
-  $("execs").innerHTML = (D.execucoes || []).map((r) => {
-    const res = r.status !== "completed" ? `<span class="chip warn">${t("runGoing")}</span>` : r.resultado === "success" ? `<span class="chip ok">${t("runOk")}</span>` : `<span class="chip err">${t("runFail")}</span>`;
-    return `<div class="row" style="margin:6px 0">${res} <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(new Date(r.quando).toLocaleString(lang === "pt" ? "pt-BR" : "en-US"))}</a> <span>${r.evento === "schedule" ? t("runSched") : t("runManual")}</span></div>`;
-  }).join("") || "—";
-}
-function desenharPerfil() {
-  $("ttErro").textContent = "";
-  if (!P.conectado) { $("ttOff").classList.remove("hide"); $("ttOn").classList.add("hide"); return; }
-  $("ttOff").classList.add("hide"); $("ttOn").classList.remove("hide");
-  const u = P.usuario || {};
-  $("ttAvatar").src = u.avatar_url || "";
-  $("ttNome").textContent = u.display_name || "";
-  $("ttVerif").classList.toggle("hide", !u.is_verified);
-  $("ttUser").textContent = u.username ? "@" + u.username : "";
-  $("ttUser").href = u.profile_deep_link || "#";
-  $("ttBio").textContent = u.bio_description || "";
-  $("ttEscopos").textContent = t("scopes") + (P.escopos || "").split(",").join(", ");
-  const e = P.erro_usuario || P.erro_criador;
-  if (e) {
-    // faltou alguma permissão (ex.: login antigo): mostra o botão para conectar de novo
-    $("ttOff").classList.remove("hide");
-    $("ttErro").textContent = e.code === "scope_not_authorized" ? t("reconnect") : JSON.stringify(e);
-  }
-}
-
-function abrir(ep) {
-  epAtual = ep;
-  const i = D.agenda.find((x) => x.ep === ep);
-  $("legenda").value = i.legenda;
-  $("priv").value = ""; ["pCom", "pDue", "pSti", "divulgar", "seuNegocio", "parceria"].forEach((id) => $(id).checked = false);
-  $("postErro").classList.add("hide"); $("postOk").classList.add("hide");
-  $("prev").src = "/api/video?ep=" + ep;
-  $("durInfo").textContent = "";
-  prepararDialogo(true);
-  $("dlg").showModal();
-}
-function prepararDialogo(novo) {
-  const i = D.agenda.find((x) => x.ep === epAtual), c = (P && P.criador) || {};
-  $("dlgTitulo").textContent = t("epLabel") + epAtual + " · TikTok";
-  $("crAvatar").src = c.creator_avatar_url || (P.usuario || {}).avatar_url || "";
-  $("crNome").textContent = (c.creator_nickname || (P.usuario || {}).display_name || "") + (c.creator_username ? "  @" + c.creator_username : "");
-  $("crBloqueio").classList.toggle("hide", c.can_post !== false); $("crBloqueio").textContent = t("cantPost");
-  const atual = $("priv").value;
-  const opcoes = c.privacy_level_options || ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"];
-  $("priv").innerHTML = `<option value="" disabled ${atual ? "" : "selected"}>${t("selectPh")}</option>` +
-    opcoes.map((o) => `<option value="${o}" ${o === atual ? "selected" : ""}>${t(o)}</option>`).join("");
-  const off = [];
-  [["pCom", "comment_disabled", "comment"], ["pDue", "duet_disabled", "duet"], ["pSti", "stitch_disabled", "stitch"]].forEach(([id, k, n]) => {
-    $(id).disabled = !!c[k]; if (c[k]) { $(id).checked = false; off.push(t(n)); }
-  });
-  $("interNota").textContent = off.length ? t("disabledByCreator") + off.join(", ") : "";
-  $("bAgendar").textContent = t("scheduleFor") + dataFmt(i.quando);
-  validarForm();
-}
-function validarForm() {
-  const c = (P && P.criador) || {};
-  const div = $("divulgar").checked, marca = $("seuNegocio").checked, parc = $("parceria").checked;
-  $("divBox").classList.toggle("hide", !div);
-  const selfOnly = [...$("priv").options].find((o) => o.value === "SELF_ONLY");
-  if (selfOnly) { selfOnly.disabled = div && parc; if (div && parc && $("priv").value === "SELF_ONLY") $("priv").value = ""; }
-  $("privNota").textContent = div && parc ? t("brandedNoPrivate") : "";
-  const rot = $("rotulo");
-  rot.classList.toggle("hide", !div || (!marca && !parc));
-  rot.textContent = parc ? t("labelPaid") : t("labelPromo");
-  $("declaracao").innerHTML = div && parc ? t("declBranded") : t("declMusic");
-  let erro = "";
-  if (!$("priv").value) erro = t("needPrivacy");
-  else if (div && !marca && !parc) erro = t("chooseOne");
-  const dur = $("prev").duration, max = c.max_video_post_duration_sec;
-  if (max && dur && dur > max) erro = t("tooLong").replace("{s}", max);
-  if (c.can_post === false) erro = t("cantPost");
-  $("bAgora").disabled = $("bAgendar").disabled = !!erro;
-  $("bAgora").title = $("bAgendar").title = erro;
-  $("bRascunho").disabled = c.can_post === false;
-}
-["priv", "divulgar", "seuNegocio", "parceria", "pCom", "pDue", "pSti"].forEach((id) => $(id).addEventListener("change", validarForm));
-$("prev").addEventListener("loadedmetadata", () => {
-  $("durInfo").textContent = t("duration") + Math.round($("prev").duration) + " s"; validarForm();
-});
-
-async function enviar(modo) {
-  const b = { acao: "postar", ep: epAtual, modo, title: $("legenda").value, privacy_level: $("priv").value,
-    permitir_comentarios: $("pCom").checked, permitir_dueto: $("pDue").checked, permitir_stitch: $("pSti").checked,
-    divulgacao: $("divulgar").checked, brand_organic_toggle: $("divulgar").checked && $("seuNegocio").checked,
-    brand_content_toggle: $("divulgar").checked && $("parceria").checked };
-  ["bAgora", "bAgendar", "bRascunho"].forEach((id) => $(id).disabled = true);
-  $("postErro").classList.add("hide"); $("postOk").classList.remove("hide"); $("postOk").textContent = t("sending");
-  try {
-    const r = await api("/api/tiktok", { method: "POST", body: JSON.stringify(b) });
-    $("postOk").textContent = r.mensagem;
-    carregar();
-  } catch (e) {
-    $("postOk").classList.add("hide"); $("postErro").classList.remove("hide"); $("postErro").textContent = e.message;
-    validarForm();
-  }
-}
-$("bAgora").onclick = () => enviar("agora");
-$("bAgendar").onclick = () => enviar("agendar");
-$("bRascunho").onclick = () => enviar("rascunho");
-$("btnTTSair").onclick = async () => { await api("/api/tiktok", { method: "POST", body: JSON.stringify({ acao: "sair" }) }); carregar(); };
-
-async function carregar() {
-  try {
-    [D, P] = await Promise.all([api("/api/dados"), api("/api/tiktok?acao=perfil").catch((e) => ({ conectado: false, erro: e.message }))]);
-    desenharPerfil(); desenharAgenda();
-    if (P.erro) $("ttErro").textContent = P.erro;
-  } catch (e) { if (e.message !== "login") aviso(e.message, "err"); }
-}
-function iniciar() {
-  $("app").classList.remove("hide");
-  const q = new URLSearchParams(location.search);
-  if (q.get("erro")) aviso(q.get("erro"), "err");
-  if (q.get("tiktok") === "conectado") aviso(t("connectedOk"), "ok");
-  if (q.toString()) history.replaceState(null, "", "/");
-  carregar();
-}
-traduzir();
-iniciar();
+  const set = l => { document.documentElement.lang = l === "en" ? "en" : "pt-BR";
+    document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.set === l));
+    try { localStorage.setItem("lang", l); } catch (e) {} };
+  document.querySelectorAll(".lang button").forEach(b => b.onclick = () => set(b.dataset.set));
+  let l; try { l = localStorage.getItem("lang"); } catch (e) {}
+  set(l || (navigator.language || "").toLowerCase().startsWith("pt") ? (l || "pt") : "en");
 </script>
 </body>
 </html>
