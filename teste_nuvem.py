@@ -60,6 +60,8 @@ def tt(caminho, tok, corpo):
     if "creator_info" in caminho:
         return dict(privacy_level_options=["PUBLIC_TO_EVERYONE"], comment_disabled=False, duet_disabled=False, stitch_disabled=False, max_video_post_duration_sec=600)
     if "init" in caminho:
+        if W["tts"] == "SEND_TO_USER_INBOX" and "inbox" not in caminho:
+            raise n.Recusado("TikTok: x (unaudited_client_can_only_post_to_private_accounts)")
         W["corpo"] = corpo
         W["pedacos"] = []
         return dict(publish_id="p1", upload_url="u")
@@ -129,4 +131,6 @@ novo(item("instagram", -200), item("tiktok", -30)); assert n.rodar() == 1
 assert st("instagram--200") == "falhou" and not W["ig"] and W["tt"]; print("3 h de atraso não posta; 30 min posta")
 novo(item("tiktok", 1)); W["tts"] = "FAILED"; assert n.rodar() == 1 and st("tiktok-1") == "falhou"
 n.rodar(); assert len(W["tt"]) == 1; print("recusa vira falha e não insiste")
+novo(item("tiktok", 1)); W["tts"] = "SEND_TO_USER_INBOX"; assert n.rodar() == 0 and len(W["tt"]) == 1 and W["corpo"].keys() == {"source_info"}
+assert W["estado"]["tiktok-1"]["aviso"].startswith("Rascunho"); print("sem auditoria vira rascunho")
 novo(item("tiktok", 1, conta="outra")); assert n.rodar() == 1 and not W["tt"]; print("conta errada não posta")

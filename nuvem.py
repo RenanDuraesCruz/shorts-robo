@@ -33,6 +33,7 @@ ANTES_IG = 12 * 60      # o Instagram demora a preparar o vídeo
 ATRASO_MAX = 3 * 3600   # passou disso, não posta fora de hora
 TENTATIVAS = 5
 PEDACO = 10_000_000
+RASCUNHO = "Rascunho no TikTok: abra a notificação no celular, cole a legenda e publique."
 
 
 class Recusado(RuntimeError):
@@ -229,15 +230,24 @@ def iniciar_tt(item, tok):
     if item.get("segundos", 0) > c["max_video_post_duration_sec"]:
         raise Recusado("O vídeo passa da duração aceita por esta conta do TikTok.")
     n = item["tamanho"]
-    return tt("/post/publish/video/init/", tok, {
+    fonte = {"source": "FILE_UPLOAD", "video_size": n, "chunk_size": min(n, PEDACO), "total_chunk_count": max(1, n // PEDACO)}
+    corpo = {
         "post_info": {"title": item["legenda"], "privacy_level": o["privacidade"],
                       "disable_comment": not o["comentarios"] or c["comment_disabled"],
                       "disable_duet": not o["dueto"] or c["duet_disabled"],
                       "disable_stitch": not o["costura"] or c["stitch_disabled"],
                       "brand_organic_toggle": o["propriaMarca"], "brand_content_toggle": o["parceriaPaga"],
                       "video_cover_timestamp_ms": 1000},
-        "source_info": {"source": "FILE_UPLOAD", "video_size": n, "chunk_size": min(n, PEDACO),
-                        "total_chunk_count": max(1, n // PEDACO)}})
+        "source_info": fonte}
+    try:
+        return tt("/post/publish/video/init/", tok, corpo)
+    except Recusado as x:
+        # post público direto exige a auditoria da Content Posting API (à parte da aprovação do app).
+        # Até lá vai para a caixa de entrada do TikTok dele, que termina de publicar pelo celular.
+        if "unaudited_client" not in str(x):
+            raise
+        log("TikTok sem auditoria para post direto: vai como rascunho")
+        return tt("/post/publish/inbox/video/init/", tok, {"source_info": fonte})
 
 
 def tiktok(item, e):
@@ -270,6 +280,8 @@ def tiktok(item, e):
             post = str(posts[0]) if posts else None
             link = f"https://www.tiktok.com/{item['usuario']}" + (f"/video/{post}" if post else "")
             return dict(status="publicado", externoId=post or pid, link=link)
+        if s["status"] == "SEND_TO_USER_INBOX":
+            return dict(status="publicado", externoId=pid, link=None, aviso=RASCUNHO)
         if s["status"] == "FAILED":
             raise Recusado(f"O TikTok recusou o vídeo ({s.get('fail_reason')}).")
         time.sleep(5)
