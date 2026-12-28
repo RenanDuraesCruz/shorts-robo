@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,16 +30,11 @@
   .chip.ok { background:color-mix(in srgb,var(--ok) 16%,transparent); color:var(--ok); }
   .chip.warn { background:color-mix(in srgb,var(--warn) 18%,transparent); color:var(--warn); }
   .chip.err { background:color-mix(in srgb,var(--err) 16%,transparent); color:var(--err); }
-  .tbl { width:100%; border-collapse:collapse; }
-  .tbl th, .tbl td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--bd); vertical-align:middle; }
-  .tbl th { font-size:12.5px; color:var(--mut); font-weight:600; }
-  .tbl td.t { max-width:360px; }
-  .scroll { overflow-x:auto; }
   .banner { padding:12px 14px; border-radius:10px; }
   .banner.ok { background:color-mix(in srgb,var(--ok) 14%,var(--card)); }
   .banner.err { background:color-mix(in srgb,var(--err) 14%,var(--card)); }
   #login { max-width:360px; margin:12vh auto; }
-  input[type=password], textarea, select { width:100%; font:inherit; padding:9px 11px; border-radius:10px; border:1px solid var(--bd); background:var(--bg); color:var(--tx); }
+  textarea, select, input[type=text], input[type=datetime-local] { width:100%; font:inherit; padding:9px 11px; border-radius:10px; border:1px solid var(--bd); background:var(--bg); color:var(--tx); }
   textarea { min-height:130px; resize:vertical; }
   dialog { border:none; border-radius:16px; padding:0; width:min(920px,96vw); background:var(--card); color:var(--tx); }
   dialog::backdrop { background:rgba(0,0,0,.55); }
@@ -55,365 +50,465 @@
   .acoes { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
   .hide { display:none !important; }
   a { color:var(--ac); }
+  h3 { font-size:15px; margin:0; }
+  .solta { display:grid; place-items:center; text-align:center; gap:6px; border:2px dashed var(--bd); border-radius:12px; padding:18px; aspect-ratio:9/16; cursor:pointer; }
+  @media (max-width:760px) { .solta { aspect-ratio:auto; min-height:130px; } }
+  .solta:hover, .solta.sobre { border-color:var(--ac); }
+  .solta:focus-within { outline:2px solid var(--ac); }
+  .solta input { position:absolute; opacity:0; width:1px; height:1px; }
+  .chave { appearance:none; position:relative; flex:none; width:44px; height:24px; border-radius:99px; background:var(--bd); cursor:pointer; margin:0; }
+  .chave::before { content:""; position:absolute; left:2px; top:2px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
+  .chave:checked { background:var(--ac); } .chave:checked::before { transform:translateX(20px); }
+  .op { display:flex; gap:8px; align-items:flex-start; } .op + .op { margin-top:10px; } .op input { margin-top:4px; }
+  .lista { list-style:none; margin:0; padding:0; } .lista li { display:flex; gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--bd); flex-wrap:wrap; }
+  .lista li:first-child { border-top:0; } .lista .txt { flex:1; min-width:180px; overflow-wrap:anywhere; }
+  progress { width:100%; height:8px; accent-color:var(--ac); }
+  :focus-visible { outline:2px solid var(--ac); outline-offset:2px; }
 </style>
 </head>
 <body>
 
 <section id="login" class="card hide">
   <h2 data-t="loginTitle"></h2>
-  <form id="fLogin">
-    <input type="password" id="senha" autocomplete="current-password" data-ph="password">
-    <div class="acoes"><button class="pri" data-t="enter"></button></div>
-    <p id="loginErr" class="mut"></p>
-  </form>
+  <p class="mut" data-t="loginText"></p>
+  <div class="acoes"><a class="btn pri" href="/api/tiktok?acao=entrar" data-t="ttConnect"></a></div>
+  <p id="loginErr" class="banner err hide" role="alert"></p>
+  <p class="mut" style="margin:18px 0 0"><a href="/" data-t="home"></a> · <span class="lang"><button data-lang="en">EN</button> <button data-lang="pt">PT</button></span></p>
 </section>
 
 <div id="app" class="hide">
 <header>
   <img src="/icon.png" alt="">
   <h1>ShortAgenda</h1>
-  <span class="lang"><button data-lang="pt">PT</button><button data-lang="en">EN</button></span>
+  <span class="lang"><button data-lang="pt">PT</button> <button data-lang="en">EN</button></span>
   <button id="btnSair" data-t="logout"></button>
 </header>
 <main>
-  <div id="aviso" class="banner hide"></div>
+  <div id="aviso" class="banner hide" role="status"></div>
 
-  <section class="card" id="cardTT">
+  <section class="card">
     <h2 data-t="ttAccount"></h2>
-    <div id="ttOff" class="hide">
-      <p class="mut" data-t="ttOffText"></p>
-      <a class="btn pri" href="/api/tiktok?acao=entrar" data-t="ttConnect"></a>
-    </div>
-    <div id="ttOn" class="hide">
-      <div class="row">
-        <img id="ttAvatar" class="avatar" alt="">
-        <div style="flex:1;min-width:200px">
-          <div style="font-size:18px;font-weight:700"><span id="ttNome"></span> <span id="ttVerif" class="chip hide">✔</span></div>
-          <div><a id="ttUser" target="_blank" rel="noopener"></a></div>
-          <div id="ttBio" class="mut"></div>
-        </div>
-        <button id="btnTTSair" data-t="ttDisconnect"></button>
+    <div class="row">
+      <img id="ttAvatar" class="avatar" alt="">
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:18px;font-weight:700"><span id="ttNome"></span> <span id="ttVerif" class="chip hide">✔</span></div>
+        <div><a id="ttUser" target="_blank" rel="noopener"></a></div>
+        <div id="ttBio" class="mut"></div>
       </div>
-      <p class="mut" id="ttEscopos"></p>
+      <button id="btnTTSair" data-t="ttDisconnect"></button>
     </div>
-    <p id="ttErro" class="mut"></p>
+    <p class="mut" id="ttEscopos"></p>
+    <p id="ttErro" class="banner err hide"></p>
   </section>
 
   <section class="card">
-    <h2 data-t="schedule"></h2>
-    <p class="mut" data-t="scheduleText"></p>
-    <div class="scroll">
-      <table class="tbl">
-        <thead><tr><th>EP</th><th data-t="date"></th><th data-t="title"></th><th>Instagram</th><th>TikTok</th><th></th></tr></thead>
-        <tbody id="linhas"></tbody>
-      </table>
-    </div>
+    <div class="sw" style="margin-bottom:8px"><h2 style="margin:0" data-t="videos"></h2><button class="pri" id="btnNovo" data-t="newVideo"></button></div>
+    <ul class="lista" id="lista"></ul>
   </section>
 
-  <section class="card">
-    <h2 data-t="runs"></h2>
-    <div id="execs" class="mut"></div>
+  <section class="card hide" id="cardConvites">
+    <h2 data-t="invites"></h2>
+    <p class="mut" data-t="invitesHelp"></p>
+    <ul class="lista" id="convites"></ul>
+    <form id="fConvite" class="row" style="margin-top:10px">
+      <input type="text" id="convUser" style="flex:1;min-width:180px" autocomplete="off" autocapitalize="none">
+      <button data-t="invite"></button>
+    </form>
+    <p id="convErro" class="banner err hide" role="alert"></p>
   </section>
 </main>
 </div>
 
-<dialog id="dlg">
-  <form method="dialog" id="fPost">
-    <div class="dlg">
-      <div>
-        <video id="prev" controls playsinline preload="metadata"></video>
-        <p class="mut" id="durInfo"></p>
-      </div>
-      <div>
-        <div class="sw"><h2 style="margin:0" id="dlgTitulo"></h2><button value="cancel" formnovalidate>✕</button></div>
-        <div class="row" style="margin:12px 0 16px">
-          <img id="crAvatar" class="avatar" style="width:40px;height:40px" alt="">
-          <div><div class="mut" data-t="postingTo"></div><strong id="crNome"></strong></div>
-        </div>
-        <p id="crBloqueio" class="banner err hide"></p>
-
-        <div class="fld">
-          <label for="legenda" data-t="caption"></label>
-          <textarea id="legenda" maxlength="2200"></textarea>
-        </div>
-
-        <div class="fld">
-          <label for="priv" data-t="whoCanView"></label>
-          <select id="priv"></select>
-          <div id="privNota" class="mut"></div>
-        </div>
-
-        <div class="fld">
-          <span class="lbl" data-t="allowUsers"></span>
-          <div class="chk">
-            <label><input type="checkbox" id="pCom"> <span data-t="comment"></span></label>
-            <label><input type="checkbox" id="pDue"> <span data-t="duet"></span></label>
-            <label><input type="checkbox" id="pSti"> <span data-t="stitch"></span></label>
-          </div>
-          <div id="interNota" class="mut"></div>
-        </div>
-
-        <div class="fld">
-          <div class="sw">
-            <span class="lbl" style="margin:0" data-t="disclose"></span>
-            <input type="checkbox" id="divulgar" style="width:20px;height:20px">
-          </div>
-          <div class="mut" data-t="discloseHelp"></div>
-          <div id="divBox" class="box hide">
-            <label class="row" style="gap:8px"><input type="checkbox" id="seuNegocio"> <span><strong data-t="yourBrand"></strong><br><span class="mut" data-t="yourBrandHelp"></span></span></label>
-            <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="parceria"> <span><strong data-t="branded"></strong><br><span class="mut" data-t="brandedHelp"></span></span></label>
-            <p id="rotulo" class="chip warn hide" style="margin-top:10px"></p>
-          </div>
-        </div>
-
-        <p class="mut" id="declaracao"></p>
-        <p id="postErro" class="banner err hide"></p>
-        <p id="postOk" class="banner ok hide"></p>
-
-        <div class="acoes">
-          <button type="button" class="pri" id="bAgora" data-t="postNow"></button>
-          <button type="button" id="bAgendar"></button>
-          <button type="button" id="bRascunho" data-t="draft"></button>
-        </div>
-        <p class="mut" data-t="draftHelp"></p>
-      </div>
+<dialog id="dlg" aria-labelledby="dlgTitulo">
+  <div class="dlg">
+    <div>
+      <label class="solta" id="solta">
+        <span><strong data-t="pick"></strong><br><span class="mut" data-t="pickHelp"></span></span>
+        <input type="file" id="arquivo" accept="video/mp4,video/quicktime,video/webm">
+      </label>
+      <video id="prev" class="hide" controls playsinline preload="metadata"></video>
+      <p class="mut" id="durInfo"></p>
+      <button type="button" id="bTrocar" class="hide" data-t="change"></button>
     </div>
-  </form>
+    <div>
+      <div class="sw"><h2 style="margin:0" id="dlgTitulo" data-t="postTitle"></h2><button type="button" id="bFechar">✕</button></div>
+      <div class="row" style="margin:12px 0 16px">
+        <img id="crAvatar" class="avatar" style="width:40px;height:40px" alt="">
+        <div><div class="mut" data-t="postingTo"></div><strong id="crNome"></strong></div>
+      </div>
+      <p id="crBloqueio" class="banner err hide" role="alert"></p>
+      <fieldset id="campos" style="border:0;padding:0;margin:0;min-width:0">
+      <div class="fld">
+        <label for="legenda" data-t="caption"></label>
+        <textarea id="legenda" maxlength="2200" style="min-height:90px"></textarea>
+      </div>
+      <div class="fld">
+        <label for="priv" data-t="whoCanView"></label>
+        <select id="priv"></select>
+        <div id="privNota" class="mut"></div>
+      </div>
+      <div class="fld">
+        <span class="lbl" data-t="allowUsers"></span>
+        <div class="chk">
+          <label><input type="checkbox" id="pCom"> <span data-t="comment"></span></label>
+          <label><input type="checkbox" id="pDue"> <span data-t="duet"></span></label>
+          <label><input type="checkbox" id="pSti"> <span data-t="stitch"></span></label>
+        </div>
+        <div id="interNota" class="mut"></div>
+      </div>
+      <div class="fld">
+        <div class="sw"><label class="lbl" style="margin:0" for="divulgar" data-t="disclose"></label><input type="checkbox" role="switch" class="chave" id="divulgar"></div>
+        <div class="mut" data-t="discloseHelp"></div>
+        <div id="divBox" class="box hide">
+          <label class="op"><input type="checkbox" id="seuNegocio"> <span><strong data-t="yourBrand"></strong><br><span class="mut" data-t="yourBrandHelp"></span></span></label>
+          <label class="op" id="opParceria"><input type="checkbox" id="parceria"> <span><strong data-t="branded"></strong><br><span class="mut" data-t="brandedHelp"></span></span></label>
+          <p id="rotulo" role="status" style="margin:12px 0 0;font-weight:600"></p>
+        </div>
+      </div>
+      <div class="fld">
+        <span class="lbl" data-t="when"></span>
+        <div class="chk">
+          <label><input type="radio" name="modo" id="mAgora" checked> <span data-t="now"></span></label>
+          <label><input type="radio" name="modo" id="mAgendar"> <span data-t="schedule"></span></label>
+        </div>
+        <input type="datetime-local" id="quando" class="hide" style="margin-top:8px;max-width:260px">
+      </div>
+      </fieldset>
+      <p style="margin:0 0 4px" id="declaracao"></p>
+      <p class="mut" style="margin:0" data-t="processing"></p>
+      <div id="andamento" class="hide" style="margin-top:12px"><progress id="barra" max="100" value="0"></progress><div class="mut" id="andTxt" role="status"></div></div>
+      <p id="postErro" class="banner err hide" role="alert"></p>
+      <div class="acoes">
+        <button type="button" class="pri" id="bPostar"></button>
+        <button type="button" id="bRascunho" data-t="draft"></button>
+      </div>
+      <p class="mut" id="falta"></p>
+      <p class="mut" data-t="draftHelp"></p>
+    </div>
+  </div>
 </dialog>
 
 <script>
+const MUS = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en", BC = "https://www.tiktok.com/legal/page/global/bc-policy/en";
+const lk = (u, x) => `<a href="${u}" target="_blank" rel="noopener">${x}</a>`;
 const T = {
   pt: {
-    loginTitle:"Entrar no painel", password:"Senha", enter:"Entrar", logout:"Sair", wrongPass:"Senha errada.",
-    ttAccount:"Conta do TikTok", ttOffText:"Conecte sua conta do TikTok para publicar os episódios por aqui.",
-    ttConnect:"Continuar com o TikTok", ttDisconnect:"Desconectar", scopes:"Permissões concedidas: ",
-    schedule:"Agenda dos episódios", scheduleText:"Três episódios por dia: 9h, 13h e 20h (Brasília). O Instagram é publicado automaticamente pelo robô; no TikTok o vídeo vai para a caixa de entrada, a menos que você o agende aqui.",
-    date:"Data", title:"Título", posted:"publicado", pending:"aguardando", draftSent:"rascunho enviado",
-    scheduledTT:"agendado", tiktokBtn:"Postar no TikTok", runs:"Execuções recentes do robô",
-    postingTo:"Publicando em", caption:"Legenda", whoCanView:"Quem pode ver este vídeo",
-    selectPh:"Selecione…", PUBLIC_TO_EVERYONE:"Todos", MUTUAL_FOLLOW_FRIENDS:"Amigos (seguidores mútuos)",
-    FOLLOWER_OF_CREATOR:"Seguidores", SELF_ONLY:"Somente eu",
-    allowUsers:"Permitir que os usuários façam", comment:"Comentários", duet:"Dueto", stitch:"Stitch",
-    disabledByCreator:"Desativado nas configurações da sua conta do TikTok: ",
+    loginTitle:"Entrar no painel", loginText:"Entre com a sua conta do TikTok pelo login oficial. O acesso é por convite.", home:"Página inicial", logout:"Sair",
+    ttAccount:"Conta do TikTok", ttConnect:"Continuar com o TikTok", ttDisconnect:"Desconectar", scopes:"Permissões concedidas: ",
+    disconnectAsk:"Desconectar sua conta do TikTok? Os vídeos agendados neste painel serão cancelados.",
+    videos:"Seus vídeos", newVideo:"Novo vídeo", empty:"Nenhum vídeo ainda. Clique em “Novo vídeo” para publicar ou agendar o primeiro.", noCaption:"(sem legenda)",
+    s_agendado:"agendado", s_comecando:"começando", s_enviando:"enviando ao TikTok", s_processando:"o TikTok está processando", s_publicado:"publicado", s_rascunho:"rascunho no TikTok", s_falhou:"falhou",
+    inboxNote:"Abra a notificação no aplicativo do TikTok para terminar e publicar.", cancel:"Cancelar", cancelAsk:"Cancelar este vídeo agendado?", see:"Ver no TikTok",
+    invites:"Criadores convidados", invitesHelp:"Só estas contas do TikTok conseguem entrar. Cada criador vê e publica apenas na própria conta.", invite:"Convidar", remove:"Tirar",
+    removeAsk:"Tirar @{u}? O login e os vídeos agendados dessa conta serão apagados.", inviteLabel:"Usuário do TikTok, como @criador", noInvites:"Ninguém convidado ainda.",
+    pick:"Escolher um vídeo", pickHelp:"MP4, MOV ou WebM, até 200 MB. Você também pode arrastar para cá.", change:"Trocar vídeo", duration:"Duração: ",
+    postTitle:"Postar no TikTok", close:"Fechar", postingTo:"Publicando em", caption:"Legenda", whoCanView:"Quem pode ver este vídeo", selectPh:"Selecione…",
+    PUBLIC_TO_EVERYONE:"Todos", MUTUAL_FOLLOW_FRIENDS:"Amigos (seguidores mútuos)", FOLLOWER_OF_CREATOR:"Seguidores", SELF_ONLY:"Somente eu",
+    allowUsers:"Permitir que os usuários façam", comment:"Comentários", duet:"Dueto", stitch:"Costura", disabledByCreator:"Desativado nas configurações da sua conta do TikTok: ",
     disclose:"Divulgar conteúdo do vídeo", discloseHelp:"Ative se o vídeo promove você, uma marca, um produto ou um serviço.",
-    yourBrand:"Sua marca", yourBrandHelp:"Você está promovendo você mesmo ou seu próprio negócio.",
-    branded:"Conteúdo de marca", brandedHelp:"Você está promovendo outra marca ou um terceiro.",
-    labelPromo:"Seu vídeo será rotulado como \"Conteúdo promocional\".", labelPaid:"Seu vídeo será rotulado como \"Parceria paga\".",
-    chooseOne:"Você precisa indicar se o conteúdo promove você, um terceiro ou ambos.",
-    brandedNoPrivate:"Conteúdo de marca não pode ter a visibilidade \"Somente eu\".",
-    declMusic:"Ao publicar, você concorda com a <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Confirmação de Uso de Música</a> do TikTok.",
-    declBranded:"Ao publicar, você concorda com a <a href=\"https://www.tiktok.com/legal/page/global/bc-policy/en\" target=\"_blank\" rel=\"noopener\">Política de Conteúdo de Marca</a> e com a <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Confirmação de Uso de Música</a> do TikTok.",
-    postNow:"Publicar agora", scheduleFor:"Agendar para ", draft:"Enviar como rascunho",
-    draftHelp:"Rascunho: o vídeo vai para a caixa de entrada do app do TikTok, e você termina e publica por lá.",
-    needPrivacy:"Escolha quem pode ver o vídeo.", tooLong:"Este vídeo passa do tempo máximo permitido para a sua conta ({s} s).",
-    cantPost:"O TikTok não está aceitando novos posts desta conta agora. Tente mais tarde.",
-    duration:"Duração: ", connectedOk:"TikTok conectado!", loading:"Carregando…", sending:"Enviando…",
-    reconnect:"Faltam permissões neste login. Clique em \"Continuar com o TikTok\" para conectar de novo.",
-    epLabel:"EP ", runOk:"sucesso", runFail:"falhou", runGoing:"em andamento", runSched:"agendado", runManual:"manual",
+    yourBrand:"Sua marca", yourBrandHelp:"Você está promovendo você mesmo ou seu próprio negócio.", branded:"Conteúdo de marca", brandedHelp:"Você está promovendo outra marca ou um terceiro.",
+    labelPromo:"Seu vídeo será rotulado como “Conteúdo promocional”.", labelPaid:"Seu vídeo será rotulado como “Parceria paga”.",
+    chooseOne:"Você precisa indicar se o conteúdo promove você, um terceiro ou ambos.", brandedNoPrivate:"Conteúdo de marca não pode ter a visibilidade “Somente eu”.",
+    declMusic:`Ao publicar, você concorda com a ${lk(MUS,"Confirmação de Uso de Música")} do TikTok.`,
+    declBranded:`Ao publicar, você concorda com a ${lk(BC,"Política de Conteúdo de Marca")} e com a ${lk(MUS,"Confirmação de Uso de Música")} do TikTok.`,
+    processing:"Depois de publicado, o vídeo pode levar alguns minutos para ser processado e aparecer no seu perfil.",
+    when:"Quando", now:"Agora", schedule:"Agendar", postNow:"Publicar agora", scheduleBtn:"Agendar", draft:"Enviar como rascunho",
+    draftHelp:"Rascunho: o vídeo vai para a caixa de entrada do aplicativo do TikTok, sem a legenda, e você termina e publica por lá.",
+    needVideo:"Escolha um vídeo.", needPrivacy:"Escolha quem pode ver o vídeo.", needDate:"Escolha uma data de 5 minutos a 60 dias a partir de agora.",
+    tooLong:"Este vídeo passa do tempo máximo da sua conta ({s} s).", tooBig:"O vídeo passa de 200 MB.", badFile:"Não consegui abrir este vídeo. Use MP4, MOV ou WebM.",
+    uploading:"Enviando o vídeo…", finishing:"Confirmando…", okNow:"Pronto! Seu vídeo está a caminho do TikTok. Acompanhe na lista abaixo.", okSched:"Agendado.", okDraft:"Enviando para a caixa de entrada do seu TikTok.", connectedOk:"TikTok conectado!",
+    leave:"O vídeo ainda está sendo enviado.",
   },
   en: {
-    loginTitle:"Sign in to the dashboard", password:"Password", enter:"Sign in", logout:"Sign out", wrongPass:"Wrong password.",
-    ttAccount:"TikTok account", ttOffText:"Connect your TikTok account to publish the episodes from here.",
-    ttConnect:"Continue with TikTok", ttDisconnect:"Disconnect", scopes:"Granted permissions: ",
-    schedule:"Episode schedule", scheduleText:"Three episodes per day: 9 AM, 1 PM and 8 PM (Brasília). Instagram is published automatically by the bot; TikTok videos go to the inbox unless you schedule them here.",
-    date:"Date", title:"Title", posted:"posted", pending:"waiting", draftSent:"draft sent",
-    scheduledTT:"scheduled", tiktokBtn:"Post to TikTok", runs:"Recent bot runs",
-    postingTo:"Posting to", caption:"Caption", whoCanView:"Who can view this video",
-    selectPh:"Select…", PUBLIC_TO_EVERYONE:"Everyone", MUTUAL_FOLLOW_FRIENDS:"Friends (mutual followers)",
-    FOLLOWER_OF_CREATOR:"Followers", SELF_ONLY:"Only me",
-    allowUsers:"Allow users to", comment:"Comment", duet:"Duet", stitch:"Stitch",
-    disabledByCreator:"Turned off in your TikTok account settings: ",
-    disclose:"Disclose video content", discloseHelp:"Turn on to disclose that this video promotes yourself, a brand, product or service.",
-    yourBrand:"Your brand", yourBrandHelp:"You are promoting yourself or your own business.",
-    branded:"Branded content", brandedHelp:"You are promoting another brand or a third party.",
-    labelPromo:"Your video will be labeled as \"Promotional content\".", labelPaid:"Your video will be labeled as \"Paid partnership\".",
-    chooseOne:"You need to indicate if your content promotes yourself, a third party, or both.",
-    brandedNoPrivate:"Branded content visibility cannot be set to \"Only me\".",
-    declMusic:"By posting, you agree to TikTok's <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Music Usage Confirmation</a>.",
-    declBranded:"By posting, you agree to TikTok's <a href=\"https://www.tiktok.com/legal/page/global/bc-policy/en\" target=\"_blank\" rel=\"noopener\">Branded Content Policy</a> and <a href=\"https://www.tiktok.com/legal/page/global/music-usage-confirmation/en\" target=\"_blank\" rel=\"noopener\">Music Usage Confirmation</a>.",
-    postNow:"Post now", scheduleFor:"Schedule for ", draft:"Send as draft",
-    draftHelp:"Draft: the video goes to your TikTok app inbox, where you finish and post it.",
-    needPrivacy:"Choose who can view the video.", tooLong:"This video is longer than the maximum allowed for your account ({s} s).",
-    cantPost:"TikTok is not accepting new posts from this account right now. Please try again later.",
-    duration:"Duration: ", connectedOk:"TikTok connected!", loading:"Loading…", sending:"Sending…",
-    reconnect:"Some permissions are missing. Click \"Continue with TikTok\" to connect again.",
-    epLabel:"EP ", runOk:"success", runFail:"failed", runGoing:"running", runSched:"scheduled", runManual:"manual",
+    loginTitle:"Sign in to the dashboard", loginText:"Sign in with your TikTok account through the official login. Access is by invitation.", home:"Home page", logout:"Sign out",
+    ttAccount:"TikTok account", ttConnect:"Continue with TikTok", ttDisconnect:"Disconnect", scopes:"Granted permissions: ",
+    disconnectAsk:"Disconnect your TikTok account? Videos scheduled in this dashboard will be canceled.",
+    videos:"Your videos", newVideo:"New video", empty:"No videos yet. Click “New video” to post or schedule your first one.", noCaption:"(no caption)",
+    s_agendado:"scheduled", s_comecando:"starting", s_enviando:"sending to TikTok", s_processando:"TikTok is processing it", s_publicado:"posted", s_rascunho:"draft in TikTok", s_falhou:"failed",
+    inboxNote:"Open the notification in the TikTok app to finish and post it.", cancel:"Cancel", cancelAsk:"Cancel this scheduled video?", see:"View on TikTok",
+    invites:"Invited creators", invitesHelp:"Only these TikTok accounts can sign in. Each creator sees and posts to their own account only.", invite:"Invite", remove:"Remove",
+    removeAsk:"Remove @{u}? This account's login and scheduled videos will be deleted.", inviteLabel:"TikTok username, like @creator", noInvites:"Nobody invited yet.",
+    pick:"Choose a video", pickHelp:"MP4, MOV or WebM, up to 200 MB. You can also drag it here.", change:"Change video", duration:"Duration: ",
+    postTitle:"Post to TikTok", close:"Close", postingTo:"Posting to", caption:"Caption", whoCanView:"Who can view this video", selectPh:"Select…",
+    PUBLIC_TO_EVERYONE:"Everyone", MUTUAL_FOLLOW_FRIENDS:"Friends (mutual followers)", FOLLOWER_OF_CREATOR:"Followers", SELF_ONLY:"Only me",
+    allowUsers:"Allow users to", comment:"Comment", duet:"Duet", stitch:"Stitch", disabledByCreator:"Turned off in your TikTok account settings: ",
+    disclose:"Disclose video content", discloseHelp:"Turn on to indicate whether this content promotes yourself, a brand, product or service.",
+    yourBrand:"Your brand", yourBrandHelp:"You are promoting yourself or your own business.", branded:"Branded content", brandedHelp:"You are promoting another brand or a third party.",
+    labelPromo:"Your video will be labeled as “Promotional content”.", labelPaid:"Your video will be labeled as “Paid partnership”.",
+    chooseOne:"You need to indicate if your content promotes yourself, a third party, or both.", brandedNoPrivate:"Branded content visibility cannot be set to private.",
+    declMusic:`By posting, you agree to TikTok's ${lk(MUS,"Music Usage Confirmation")}.`,
+    declBranded:`By posting, you agree to TikTok's ${lk(BC,"Branded Content Policy")} and ${lk(MUS,"Music Usage Confirmation")}.`,
+    processing:"After posting, it may take a few minutes for the video to process and be visible on your profile.",
+    when:"When", now:"Now", schedule:"Schedule", postNow:"Post now", scheduleBtn:"Schedule", draft:"Send as draft",
+    draftHelp:"Draft: the video goes to your TikTok app inbox, without the caption, and you finish and post it there.",
+    needVideo:"Choose a video.", needPrivacy:"Choose who can view the video.", needDate:"Pick a date between 5 minutes and 60 days from now.",
+    tooLong:"This video is longer than the maximum for your account ({s} s).", tooBig:"The video is larger than 200 MB.", badFile:"This video could not be opened. Use MP4, MOV or WebM.",
+    uploading:"Uploading the video…", finishing:"Confirming…", okNow:"Done! Your video is on its way to TikTok. Follow it in the list below.", okSched:"Scheduled.", okDraft:"Sending it to your TikTok inbox.", connectedOk:"TikTok connected!",
+    leave:"The video is still uploading.",
   },
 };
-let lang = "pt";
-try { lang = localStorage.getItem("lang") || (navigator.language.startsWith("pt") ? "pt" : "en"); } catch (e) {}
-const t = (k) => (T[lang] && T[lang][k]) || k;
+// códigos que o servidor, o robô e o TikTok devolvem
+const E = {
+  geral:["Algo deu errado. Tente de novo.","Something went wrong. Please try again."],
+  login:["Sua sessão terminou. Entre de novo.","Your session ended. Please sign in again."],
+  cancelado:["O login foi cancelado.","The login was canceled."],
+  expirou:["O login do TikTok expirou. Tente de novo.","The TikTok login expired. Please try again."],
+  recusado:["O TikTok recusou. Tente de novo.","TikTok declined the request. Please try again."],
+  permissoes:["Aceite todas as permissões para entrar.","Please accept all permissions to sign in."],
+  convite:["Esta conta do TikTok não tem convite para o painel.","This TikTok account has not been invited to the dashboard."],
+  reconectar:["O login do TikTok venceu. Saia e entre de novo.","The TikTok login expired. Sign out and sign in again."],
+  desconectado:["A conta do TikTok foi desconectada.","The TikTok account was disconnected."],
+  envio:["O vídeo não chegou inteiro. Tente de novo.","The video did not upload completely. Please try again."],
+  legenda:["A legenda passa de 2200 caracteres.","The caption is longer than 2200 characters."],
+  privacidade:["Escolha quem pode ver o vídeo.","Choose who can view the video."],
+  divulgacao:["Indique se o conteúdo promove você, um terceiro ou ambos.","Indicate if your content promotes yourself, a third party, or both."],
+  marca_privada:["Conteúdo de marca não pode ser “Somente eu”.","Branded content visibility cannot be set to private."],
+  duracao:["O vídeo é mais longo do que a sua conta permite.","The video is longer than your account allows."],
+  data:["Escolha uma data pelo menos 5 minutos à frente.","Pick a date at least 5 minutes from now."],
+  data_longe:["Escolha uma data em até 60 dias.","Pick a date within 60 days."],
+  muitos:["Você já tem 20 vídeos na fila. Espere algum sair.","You already have 20 videos in the queue. Wait for some to be posted."],
+  sem_vaga:["O TikTok não está aceitando novos posts desta conta agora. Tente mais tarde.","TikTok is not accepting new posts from this account right now. Please try again later."],
+  robo:["Não consegui iniciar a publicação. Nada foi postado. Tente de novo.","The post could not be started. Nothing was posted. Please try again."],
+  tarde:["Este vídeo já começou a ser publicado.","This video is already being posted."],
+  usuario:["Escreva um usuário do TikTok válido.","Enter a valid TikTok username."],
+  nao_comecou:["A publicação não começou. Nada foi postado.","The post did not start. Nothing was posted."],
+  atrasado:["Passou muito da hora marcada, então não foi postado.","It was too late after the scheduled time, so it was not posted."],
+  video_sumiu:["O arquivo do vídeo não foi encontrado.","The video file was not found."],
+  conexao:["O TikTok não recebeu o vídeo. Nada foi postado.","TikTok did not receive the video. Nothing was posted."],
+  sem_confirmacao:["O TikTok ainda não confirmou. Veja no aplicativo antes de tentar de novo.","TikTok has not confirmed yet. Check the app before trying again."],
+  privacy_level_option_mismatch:["Sua conta não aceita mais a opção escolhida em “quem pode ver”.","Your account no longer accepts the chosen visibility."],
+  spam_risk_too_many_posts:["Limite de posts do dia atingido no TikTok.","TikTok's daily post limit was reached."],
+  spam_risk_too_many_pending_share:["Há rascunhos demais esperando no seu TikTok. Publique ou apague alguns.","Too many drafts are waiting in your TikTok. Post or delete some first."],
+  reached_active_user_cap:["O aplicativo atingiu o limite de criadores de hoje.","The app reached today's creator limit."],
+};
+let lang = "en";
+try { lang = localStorage.getItem("lang") || (navigator.language.toLowerCase().startsWith("pt") ? "pt" : "en"); } catch (e) {}
+if (!T[lang]) lang = "en";
+const t = (k) => T[lang][k] ?? k;
+const erroTxt = (c) => (E[c] ? E[c][lang === "pt" ? 0 : 1] : `${E.recusado[lang === "pt" ? 0 : 1]} (${c})`);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
-let D = null, P = null, epAtual = null;
+const mostrar = (id, sim, texto) => { $(id).classList.toggle("hide", !sim); if (texto !== undefined) $(id).textContent = texto; };
+const PEDACO = 4000000, LIMITE = 200000000;
+let P = null, L = null, C = null, arq = null, url = null, enviando = false, relogio = 0;
 
 function traduzir() {
   document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
   document.querySelectorAll("[data-t]").forEach((el) => el.textContent = t(el.dataset.t));
-  document.querySelectorAll("[data-ph]").forEach((el) => el.placeholder = t(el.dataset.ph));
-  document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
-  if (D) desenharAgenda();
-  if (P) desenharPerfil();
-  if (epAtual) prepararDialogo(false);
+  document.querySelectorAll("[data-lang]").forEach((b) => { b.classList.toggle("on", b.dataset.lang === lang); b.setAttribute("aria-pressed", b.dataset.lang === lang); });
+  $("convUser").placeholder = t("inviteLabel"); $("convUser").setAttribute("aria-label", t("inviteLabel")); $("bFechar").setAttribute("aria-label", t("close"));
+  if (P) { desenharPerfil(); desenharCriador(); }
+  if (L) desenharLista();
+  if (C) desenharConvites();
 }
 document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
   lang = b.dataset.lang; try { localStorage.setItem("lang", lang); } catch (e) {} traduzir();
 });
 
-async function api(url, opts) {
-  const r = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
-  if (r.status === 401) { mostrarLogin(); throw new Error("login"); }
-  const j = r.status === 204 ? {} : await r.json();
-  if (!r.ok) throw new Error(j.erro || r.status);
+async function api(rota, corpo) {
+  let r, j;
+  try {
+    r = await fetch(rota, corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {});
+    j = await r.json();
+  } catch (e) { throw new Error("geral"); }
+  if (r.status === 401) { entrar(j.erro); throw new Error(j.erro); }
+  if (!r.ok) throw new Error(j.erro || "geral");
   return j;
 }
-function mostrarLogin() { $("app").classList.add("hide"); $("login").classList.remove("hide"); $("senha").focus(); }
-$("fLogin").onsubmit = async (e) => {
-  e.preventDefault();
-  const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ senha: $("senha").value }) });
-  if (r.ok) { $("login").classList.add("hide"); iniciar(); } else $("loginErr").textContent = t("wrongPass");
-};
-$("btnSair").onclick = async () => { await fetch("/api/login", { method: "DELETE" }); location.href = "/painel"; };
+function entrar(codigo) {
+  clearTimeout(relogio);
+  if ($("dlg").open) $("dlg").close();
+  mostrar("app", false); mostrar("login", true);
+  if (codigo && !(codigo === "login" && !P)) mostrar("loginErr", true, erroTxt(codigo));
+}
+function aviso(texto, tipo) { $("aviso").className = "banner " + tipo; $("aviso").textContent = texto; }
+const quandoTxt = (iso) => new Date(iso).toLocaleString(lang === "pt" ? "pt-BR" : "en-US", { weekday:"short", day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
 
-function aviso(texto, tipo) { const a = $("aviso"); a.className = "banner " + tipo; a.textContent = texto; }
-
-function dataFmt(iso) {
-  const d = new Date(iso);
-  return d.toLocaleString(lang === "pt" ? "pt-BR" : "en-US", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-function statusTT(ep) {
-  const s = (D.estado[ep] || {}).tiktok, c = D.tiktok[ep];
-  if (s) return `<span class="chip ok">${c && c.modo !== "rascunho" ? t("posted") : t("draftSent")}</span>`;
-  if (c && c.modo === "agendar") return `<span class="chip warn">${t("scheduledTT")}</span>`;
-  return `<span class="chip">${t("pending")}</span>`;
-}
-function desenharAgenda() {
-  $("linhas").innerHTML = D.agenda.map((i) => {
-    const s = D.estado[i.ep] || {};
-    const ig = s.instagram ? `<span class="chip ok">${t("posted")}</span>` : `<span class="chip">${t("pending")}</span>`;
-    return `<tr><td><strong>${i.ep}</strong></td><td>${esc(dataFmt(i.quando))}</td><td class="t">${esc(i.titulo.split(" | ")[1] || i.titulo)}</td>
-      <td>${ig}</td><td>${statusTT(i.ep)}</td>
-      <td><button data-ep="${i.ep}" ${P && P.conectado ? "" : "disabled"}>${t("tiktokBtn")}</button></td></tr>`;
-  }).join("");
-  $("linhas").querySelectorAll("button[data-ep]").forEach((b) => b.onclick = () => abrir(Number(b.dataset.ep)));
-  $("execs").innerHTML = (D.execucoes || []).map((r) => {
-    const res = r.status !== "completed" ? `<span class="chip warn">${t("runGoing")}</span>` : r.resultado === "success" ? `<span class="chip ok">${t("runOk")}</span>` : `<span class="chip err">${t("runFail")}</span>`;
-    return `<div class="row" style="margin:6px 0">${res} <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(new Date(r.quando).toLocaleString(lang === "pt" ? "pt-BR" : "en-US"))}</a> <span>${r.evento === "schedule" ? t("runSched") : t("runManual")}</span></div>`;
-  }).join("") || "—";
-}
 function desenharPerfil() {
-  $("ttErro").textContent = "";
-  if (!P.conectado) { $("ttOff").classList.remove("hide"); $("ttOn").classList.add("hide"); return; }
-  $("ttOff").classList.add("hide"); $("ttOn").classList.remove("hide");
   const u = P.usuario || {};
-  $("ttAvatar").src = u.avatar_url || "";
-  $("ttNome").textContent = u.display_name || "";
-  $("ttVerif").classList.toggle("hide", !u.is_verified);
+  $("ttAvatar").src = u.avatar_url || "/icon.png";
+  $("ttNome").textContent = u.display_name || u.username || "";
+  mostrar("ttVerif", u.is_verified);
   $("ttUser").textContent = u.username ? "@" + u.username : "";
-  $("ttUser").href = u.profile_deep_link || "#";
+  $("ttUser").href = u.profile_deep_link || "https://www.tiktok.com/@" + (u.username || "");
   $("ttBio").textContent = u.bio_description || "";
   $("ttEscopos").textContent = t("scopes") + (P.escopos || "").split(",").join(", ");
-  const e = P.erro_usuario || P.erro_criador;
-  if (e) {
-    // faltou alguma permissão (ex.: login antigo): mostra o botão para conectar de novo
-    $("ttOff").classList.remove("hide");
-    $("ttErro").textContent = e.code === "scope_not_authorized" ? t("reconnect") : JSON.stringify(e);
-  }
+  mostrar("ttErro", !!P.erro, P.erro ? erroTxt(P.erro) : "");
+}
+const COR = { publicado:"ok", rascunho:"ok", falhou:"err", agendado:"warn", comecando:"warn", enviando:"warn", processando:"warn" };
+function desenharLista() {
+  $("lista").innerHTML = L.map((p) => `<li>
+    <div class="txt"><strong>${esc(p.legenda || t("noCaption"))}</strong><div class="mut">${esc(quandoTxt(p.quando))} · ${Math.round(p.segundos)} s${p.privacidade ? " · " + esc(t(p.privacidade)) : ""}</div>
+      ${p.status === "falhou" ? `<div class="mut">${esc(erroTxt(p.codigo))}</div>` : p.status === "rascunho" ? `<div class="mut">${esc(t("inboxNote"))}</div>` : ""}</div>
+    <span class="chip ${COR[p.status]}">${esc(t("s_" + p.status))}</span>
+    ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(t("see"))}</a>` : ""}
+    ${p.status === "agendado" ? `<button data-cancelar="${esc(p.id)}">${esc(t("cancel"))}</button>` : ""}</li>`).join("") || `<li class="mut">${esc(t("empty"))}</li>`;
+  $("lista").querySelectorAll("[data-cancelar]").forEach((b) => b.onclick = async () => {
+    if (!confirm(t("cancelAsk"))) return;
+    b.disabled = true;
+    try { await api("/api/posts", { acao:"cancelar", id:b.dataset.cancelar }); } catch (e) { aviso(erroTxt(e.message), "err"); }
+    atualizar();
+  });
+}
+async function atualizar() {
+  clearTimeout(relogio);
+  try { L = await api("/api/posts"); desenharLista(); } catch (e) { return; }
+  // só fica perguntando enquanto algum vídeo está saindo ou para sair
+  const perto = L.some((p) => ["comecando", "enviando", "processando"].includes(p.status) || (p.status === "agendado" && Date.parse(p.quando) < Date.now() + 60000));
+  if (perto) relogio = setTimeout(atualizar, 6000);
 }
 
-function abrir(ep) {
-  epAtual = ep;
-  const i = D.agenda.find((x) => x.ep === ep);
-  $("legenda").value = i.legenda;
-  $("priv").value = ""; ["pCom", "pDue", "pSti", "divulgar", "seuNegocio", "parceria"].forEach((id) => $(id).checked = false);
-  $("postErro").classList.add("hide"); $("postOk").classList.add("hide");
-  $("prev").src = "/api/video?ep=" + ep;
-  $("durInfo").textContent = "";
-  prepararDialogo(true);
-  $("dlg").showModal();
+function desenharConvites() {
+  $("convites").innerHTML = C.map((u) => `<li><span class="txt">@${esc(u)}</span><button data-tirar="${esc(u)}">${esc(t("remove"))}</button></li>`).join("") || `<li class="mut">${esc(t("noInvites"))}</li>`;
+  $("convites").querySelectorAll("[data-tirar]").forEach((b) => b.onclick = () => confirm(t("removeAsk").replace("{u}", b.dataset.tirar)) && convidar(b.dataset.tirar, true));
 }
-function prepararDialogo(novo) {
-  const i = D.agenda.find((x) => x.ep === epAtual), c = (P && P.criador) || {};
-  $("dlgTitulo").textContent = t("epLabel") + epAtual + " · TikTok";
-  $("crAvatar").src = c.creator_avatar_url || (P.usuario || {}).avatar_url || "";
-  $("crNome").textContent = (c.creator_nickname || (P.usuario || {}).display_name || "") + (c.creator_username ? "  @" + c.creator_username : "");
-  $("crBloqueio").classList.toggle("hide", c.can_post !== false); $("crBloqueio").textContent = t("cantPost");
-  const atual = $("priv").value;
-  const opcoes = c.privacy_level_options || ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"];
-  $("priv").innerHTML = `<option value="" disabled ${atual ? "" : "selected"}>${t("selectPh")}</option>` +
-    opcoes.map((o) => `<option value="${o}" ${o === atual ? "selected" : ""}>${t(o)}</option>`).join("");
+async function convidar(usuario, tirar) {
+  mostrar("convErro", false);
+  try { C = await api("/api/convites", { usuario, tirar }); desenharConvites(); $("convUser").value = ""; } catch (e) { mostrar("convErro", true, erroTxt(e.message)); }
+}
+$("fConvite").onsubmit = (e) => { e.preventDefault(); convidar($("convUser").value, false); };
+
+// ------------------------------------------------------------ novo vídeo
+function desenharCriador() {
+  const c = P.criador || {}, u = P.usuario || {}, atual = $("priv").value;
+  $("crAvatar").src = c.creator_avatar_url || u.avatar_url || "/icon.png";
+  $("crNome").textContent = (c.creator_nickname || u.display_name || "") + "  @" + (c.creator_username || u.username || "");
+  mostrar("crBloqueio", !P.criador, P.criador ? "" : erroTxt(E[P.erro] ? P.erro : "sem_vaga"));
+  const opcoes = c.privacy_level_options || [];
+  $("priv").innerHTML = `<option value="" disabled>${esc(t("selectPh"))}</option>` + opcoes.map((o) => `<option value="${o}">${esc(t(o))}</option>`).join("");
+  $("priv").value = opcoes.includes(atual) ? atual : "";
   const off = [];
-  [["pCom", "comment_disabled", "comment"], ["pDue", "duet_disabled", "duet"], ["pSti", "stitch_disabled", "stitch"]].forEach(([id, k, n]) => {
+  [["pCom","comment_disabled","comment"],["pDue","duet_disabled","duet"],["pSti","stitch_disabled","stitch"]].forEach(([id, k, n]) => {
     $(id).disabled = !!c[k]; if (c[k]) { $(id).checked = false; off.push(t(n)); }
   });
   $("interNota").textContent = off.length ? t("disabledByCreator") + off.join(", ") : "";
-  $("bAgendar").textContent = t("scheduleFor") + dataFmt(i.quando);
-  validarForm();
+  validar();
 }
-function validarForm() {
-  const c = (P && P.criador) || {};
-  const div = $("divulgar").checked, marca = $("seuNegocio").checked, parc = $("parceria").checked;
-  $("divBox").classList.toggle("hide", !div);
-  const selfOnly = [...$("priv").options].find((o) => o.value === "SELF_ONLY");
-  if (selfOnly) { selfOnly.disabled = div && parc; if (div && parc && $("priv").value === "SELF_ONLY") $("priv").value = ""; }
-  $("privNota").textContent = div && parc ? t("brandedNoPrivate") : "";
-  const rot = $("rotulo");
-  rot.classList.toggle("hide", !div || (!marca && !parc));
-  rot.textContent = parc ? t("labelPaid") : t("labelPromo");
-  $("declaracao").innerHTML = div && parc ? t("declBranded") : t("declMusic");
-  let erro = "";
-  if (!$("priv").value) erro = t("needPrivacy");
-  else if (div && !marca && !parc) erro = t("chooseOne");
-  const dur = $("prev").duration, max = c.max_video_post_duration_sec;
-  if (max && dur && dur > max) erro = t("tooLong").replace("{s}", max);
-  if (c.can_post === false) erro = t("cantPost");
-  $("bAgora").disabled = $("bAgendar").disabled = !!erro;
-  $("bAgora").title = $("bAgendar").title = erro;
-  $("bRascunho").disabled = c.can_post === false;
+const campoData = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+function validar() {
+  const c = (P && P.criador) || {}, div = $("divulgar").checked, marca = $("seuNegocio").checked, agendar = $("mAgendar").checked;
+  const so = [...$("priv").options].find((o) => o.value === "SELF_ONLY"), privado = $("priv").value === "SELF_ONLY";
+  if (privado) $("parceria").checked = false;
+  $("parceria").disabled = privado;
+  const parc = div && $("parceria").checked;
+  if (so) { so.disabled = parc; so.title = parc ? t("brandedNoPrivate") : ""; }
+  mostrar("divBox", div);
+  $("opParceria").title = privado ? t("brandedNoPrivate") : "";
+  $("privNota").textContent = div && (parc || privado) ? t("brandedNoPrivate") : "";
+  $("rotulo").textContent = parc ? t("labelPaid") : marca ? t("labelPromo") : t("chooseOne");
+  $("declaracao").innerHTML = parc ? t("declBranded") : t("declMusic");
+  mostrar("quando", agendar);
+  $("bPostar").textContent = agendar ? t("scheduleBtn") : t("postNow");
+  const d = Date.parse($("quando").value), dur = arq && arq.segundos;
+  const base = !P || !P.criador ? "-" : !arq ? t("needVideo") : c.max_video_post_duration_sec && dur > c.max_video_post_duration_sec ? t("tooLong").replace("{s}", c.max_video_post_duration_sec) : "";
+  const falta = base || (!$("priv").value ? t("needPrivacy") : div && !marca && !parc ? t("chooseOne") : agendar && !(d > Date.now() + 5.5 * 60000 && d < Date.now() + 60 * 864e5) ? t("needDate") : "");
+  $("bPostar").disabled = enviando || !!falta; $("bPostar").title = falta === "-" ? "" : falta;
+  $("bRascunho").disabled = enviando || !!base;
+  $("falta").textContent = enviando || falta === "-" ? "" : falta;
+  $("campos").disabled = enviando; $("bTrocar").disabled = enviando;
 }
-["priv", "divulgar", "seuNegocio", "parceria", "pCom", "pDue", "pSti"].forEach((id) => $(id).addEventListener("change", validarForm));
-$("prev").addEventListener("loadedmetadata", () => {
-  $("durInfo").textContent = t("duration") + Math.round($("prev").duration) + " s"; validarForm();
-});
+["priv","divulgar","seuNegocio","parceria","mAgora","mAgendar","quando"].forEach((id) => $(id).addEventListener("change", validar));
 
+function tirarVideo() {
+  if (url) URL.revokeObjectURL(url);
+  arq = url = null; $("arquivo").value = "";
+  $("prev").removeAttribute("src"); $("prev").load();
+  mostrar("prev", false); mostrar("bTrocar", false); mostrar("solta", true); $("durInfo").textContent = "";
+}
+function escolher(f) {
+  if (!f || enviando) return;
+  mostrar("postErro", false);
+  tirarVideo();
+  const falhou = (m) => { tirarVideo(); mostrar("postErro", true, t(m)); validar(); };
+  if (!["video/mp4","video/quicktime","video/webm"].includes(f.type)) return falhou("badFile");
+  if (f.size > LIMITE) return falhou("tooBig");
+  url = URL.createObjectURL(f);
+  const v = $("prev");
+  v.onerror = () => url && falhou("badFile");
+  v.onloadedmetadata = () => {
+    if (!isFinite(v.duration) || !(v.duration > 0)) return falhou("badFile");
+    arq = { f, id: crypto.randomUUID(), segundos: v.duration, partes: new Set() };
+    $("durInfo").textContent = `${t("duration")}${Math.round(v.duration)} s · ${(f.size / 1048576).toFixed(1)} MB`; validar();
+  };
+  v.src = url; mostrar("prev", true); mostrar("bTrocar", true); mostrar("solta", false); validar();
+}
+$("arquivo").onchange = (e) => escolher(e.target.files[0]);
+$("bTrocar").onclick = () => { tirarVideo(); validar(); };
+["dragover","dragleave","drop"].forEach((n) => $("solta").addEventListener(n, (e) => {
+  e.preventDefault(); $("solta").classList.toggle("sobre", n === "dragover"); if (n === "drop") escolher(e.dataTransfer.files[0]);
+}));
+
+$("btnNovo").onclick = async () => {
+  tirarVideo();
+  $("legenda").value = ""; $("priv").value = ""; $("mAgora").checked = true; $("quando").value = campoData(new Date(Date.now() + 864e5));
+  ["pCom","pDue","pSti","divulgar","seuNegocio","parceria"].forEach((id) => $(id).checked = false);
+  mostrar("postErro", false); mostrar("andamento", false);
+  desenharCriador(); $("dlg").showModal();
+  // regra do TikTok: o que a conta aceita é consultado sempre que esta tela abre
+  try { P = await api("/api/tiktok?acao=perfil"); desenharCriador(); } catch (e) { P = { ...P, criador: null, erro: e.message }; if ($("dlg").open) desenharCriador(); }
+};
+$("bFechar").onclick = () => $("dlg").close();
+$("dlg").addEventListener("cancel", (e) => enviando && e.preventDefault());
+
+async function mandarPedacos() {
+  const n = Math.ceil(arq.f.size / PEDACO), fila = [...Array(n).keys()].filter((i) => !arq.partes.has(i));
+  const barra = () => { $("barra").value = Math.round(100 * arq.partes.size / n); };
+  barra();
+  const operario = async () => {
+    for (let i; (i = fila.shift()) !== undefined;) {
+      for (let v = 1; ; v++) {
+        try {
+          const r = await fetch(`/api/video?id=${arq.id}&n=${i}`, { method:"POST", headers:{ "Content-Type":"application/octet-stream" }, body: arq.f.slice(i * PEDACO, (i + 1) * PEDACO) });
+          if (r.status === 401) throw new Error("login");
+          if (!r.ok) throw new Error("envio");
+          break;
+        } catch (e) { if (v === 3 || e.message === "login") throw new Error(e.message === "login" ? "login" : "envio"); await new Promise((ok) => setTimeout(ok, 1500 * v)); }
+      }
+      arq.partes.add(i); barra();
+    }
+  };
+  await Promise.all([operario(), operario(), operario()]);
+}
 async function enviar(modo) {
-  const b = { acao: "postar", ep: epAtual, modo, title: $("legenda").value, privacy_level: $("priv").value,
-    permitir_comentarios: $("pCom").checked, permitir_dueto: $("pDue").checked, permitir_stitch: $("pSti").checked,
-    divulgacao: $("divulgar").checked, brand_organic_toggle: $("divulgar").checked && $("seuNegocio").checked,
-    brand_content_toggle: $("divulgar").checked && $("parceria").checked };
-  ["bAgora", "bAgendar", "bRascunho"].forEach((id) => $(id).disabled = true);
-  $("postErro").classList.add("hide"); $("postOk").classList.remove("hide"); $("postOk").textContent = t("sending");
+  const quando = modo === "agendar" ? new Date($("quando").value).toISOString() : null;
+  enviando = true; validar(); $("bFechar").disabled = true;
+  mostrar("postErro", false); mostrar("andamento", true); $("andTxt").textContent = t("uploading");
   try {
-    const r = await api("/api/tiktok", { method: "POST", body: JSON.stringify(b) });
-    $("postOk").textContent = r.mensagem;
-    carregar();
+    await mandarPedacos();
+    $("andTxt").textContent = t("finishing");
+    await api("/api/posts", {
+      acao:"criar", id:arq.id, modo, quando, tamanho:arq.f.size, tipo:arq.f.type, segundos:arq.segundos, legenda:$("legenda").value, privacidade:$("priv").value,
+      comentarios:$("pCom").checked, dueto:$("pDue").checked, costura:$("pSti").checked,
+      divulgacao:$("divulgar").checked, propriaMarca:$("seuNegocio").checked, parceriaPaga:$("parceria").checked,
+    });
+    $("dlg").close(); tirarVideo();
+    aviso(t(modo === "agora" ? "okNow" : modo === "agendar" ? "okSched" : "okDraft"), "ok");
+    atualizar();
   } catch (e) {
-    $("postOk").classList.add("hide"); $("postErro").classList.remove("hide"); $("postErro").textContent = e.message;
-    validarForm();
-  }
+    mostrar("andamento", false); mostrar("postErro", true, erroTxt(e.message));
+    if (e.message === "login") entrar("login");
+  } finally { enviando = false; $("bFechar").disabled = false; validar(); }
 }
-$("bAgora").onclick = () => enviar("agora");
-$("bAgendar").onclick = () => enviar("agendar");
+$("bPostar").onclick = () => enviar($("mAgendar").checked ? "agendar" : "agora");
 $("bRascunho").onclick = () => enviar("rascunho");
-$("btnTTSair").onclick = async () => { await api("/api/tiktok", { method: "POST", body: JSON.stringify({ acao: "sair" }) }); carregar(); };
+addEventListener("beforeunload", (e) => { if (enviando) { e.preventDefault(); e.returnValue = t("leave"); } });
 
-async function carregar() {
-  try {
-    [D, P] = await Promise.all([api("/api/dados"), api("/api/tiktok?acao=perfil").catch((e) => ({ conectado: false, erro: e.message }))]);
-    desenharPerfil(); desenharAgenda();
-    if (P.erro) $("ttErro").textContent = P.erro;
-  } catch (e) { if (e.message !== "login") aviso(e.message, "err"); }
-}
-function iniciar() {
-  $("app").classList.remove("hide");
+$("btnSair").onclick = async () => { await fetch("/api/login", { method:"DELETE" }); location.href = "/painel"; };
+$("btnTTSair").onclick = async () => {
+  if (!confirm(t("disconnectAsk"))) return;
+  try { await api("/api/tiktok", { acao:"sair" }); location.href = "/painel"; } catch (e) { aviso(erroTxt(e.message), "err"); }
+};
+
+(async () => {
   const q = new URLSearchParams(location.search);
-  if (q.get("erro")) aviso(q.get("erro"), "err");
-  if (q.get("tiktok") === "conectado") aviso(t("connectedOk"), "ok");
   if (q.toString()) history.replaceState(null, "", "/painel");
-  carregar();
-}
-traduzir();
-iniciar();
+  traduzir();
+  try { P = await api("/api/tiktok?acao=perfil"); } catch (e) { return entrar(q.get("erro") || e.message); }
+  mostrar("app", true);
+  if (q.get("erro")) aviso(erroTxt(q.get("erro")), "err"); else if (q.get("tiktok")) aviso(t("connectedOk"), "ok");
+  desenharPerfil(); desenharCriador(); atualizar();
+  if (P.dono) { mostrar("cardConvites", true); C = await api("/api/convites").catch(() => []); desenharConvites(); }
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,37 @@
+name: Publicar videos dos criadores
+
+# Vídeos enviados pelo painel (ver criadores.py). O painel aciona na hora; a Vercel, de hora em hora.
+on:
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "vazio = o que vence na próxima hora; <uid>.<post> = só esse"
+        required: false
+
+permissions:
+  contents: write
+
+# cada vídeo imediato tem a sua vez; a passada de hora em hora nunca roda em dobro
+concurrency:
+  group: criadores-${{ inputs.post || 'agenda' }}
+  cancel-in-progress: false
+
+jobs:
+  criadores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests cryptography
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TT_CLIENT_KEY: ${{ secrets.TT_CLIENT_KEY }}
+          TT_CLIENT_SECRET: ${{ secrets.TT_CLIENT_SECRET }}
+          TOKEN_KEY: ${{ secrets.TOKEN_KEY }}
+          POST: ${{ inputs.post }}
+        run: |
+          if [ -n "$POST" ]; then python criadores.py --post "$POST"; else python criadores.py; fi

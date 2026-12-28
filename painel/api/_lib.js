@@ -1,4 +1,4 @@
-// Funções comuns do painel: sessão por cookie, GitHub (repo do robô), Fernet e TikTok.
+// Funções comuns do painel: sessão por cookie, GitHub (repo do robô), arquivos cifrados e TikTok.
 const crypto = require("crypto");
 
 const env = (k) => {
@@ -7,11 +7,9 @@ const env = (k) => {
   return v;
 };
 
-// ---------------------------------------------------------------- sessão
-const COOKIE = "painel";
-function assinar(valor) {
-  return crypto.createHmac("sha256", env("SESSION_SECRET")).update(valor).digest("base64url");
-}
+// ---------------------------------------------------------------- sessão (diz qual criador entrou)
+const COOKIE = "painel", DIAS30 = 30 * 24 * 3600;
+const assinar = (valor) => crypto.createHmac("sha256", env("SESSION_SECRET")).update(valor).digest("base64url");
 function cookies(req) {
   const out = {};
   for (const p of (req.headers.cookie || "").split(";")) {
@@ -20,22 +18,41 @@ function cookies(req) {
   }
   return out;
 }
-function criarSessao(res) {
-  const exp = String(Date.now() + 30 * 24 * 3600 * 1000);
-  res.setHeader("Set-Cookie",
-    `${COOKIE}=${exp}.${assinar(exp)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${30 * 24 * 3600}`);
+function criarSessao(res, uid, outros = []) {
+  const corpo = `${uid}.${Date.now() + DIAS30 * 1000}`;
+  res.setHeader("Set-Cookie", [
+    `${COOKIE}=${corpo}.${assinar(corpo)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${DIAS30}`, ...outros]);
 }
-function logado(req) {
-  const [exp, sig] = (cookies(req)[COOKIE] || "").split(".");
-  if (!exp || !sig || Number(exp) < Date.now()) return false;
-  const a = Buffer.from(sig), b = Buffer.from(assinar(exp));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+const fimDaSessao = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+function uidDaSessao(req) {
+  const [uid, exp, sig] = (cookies(req)[COOKIE] || "").split(".");
+  if (!/^[0-9a-f]{32}$/.test(uid || "") || !sig || !(Number(exp) > Date.now())) return null;
+  const a = Buffer.from(sig), b = Buffer.from(assinar(`${uid}.${exp}`));
+  return a.length === b.length && crypto.timingSafeEqual(a, b) ? uid : null;
 }
-function exigirLogin(req, res) {
-  if (logado(req)) return true;
-  res.status(401).json({ erro: "faça login" });
-  return false;
+
+// Quem entra sempre (usuários do TikTok sem @, separados por vírgula). O primeiro é o dono, que convida os outros.
+const usuariosPermitidos = () => (process.env.PAINEL_USUARIOS || "night_zi")
+  .split(",").map((u) => u.trim().replace(/^@/, "").toLowerCase()).filter(Boolean);
+const DONO = () => usuariosPermitidos()[0];
+
+/** Erro que a tela sabe traduzir: o texto é um código (painel.html -> T.*.e_<codigo>). */
+class Aviso extends Error {
+  constructor(codigo, status = 400) { super(codigo); this.status = status; }
 }
+/** Embrulha uma rota: exige um criador com login guardado e devolve os erros como código. */
+const comCriador = (rota) => async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const uid = uidDaSessao(req);
+    const conta = uid && await lerSelado(arqConta(uid));
+    if (!conta) throw new Aviso("login", 401);
+    await rota(req, res, { uid, conta, dono: conta.usuario === DONO() });
+  } catch (e) {
+    if (!(e instanceof Aviso)) console.error(e);
+    res.status(e.status || 500).json({ erro: e instanceof Aviso ? e.message : "geral" });
+  }
+};
 
 // ---------------------------------------------------------------- GitHub
 const GH = "https://api.github.com";
@@ -60,31 +77,6 @@ async function lerArquivo(nome) {
   const j = await r.json();
   return { conteudo: Buffer.from(j.content, "base64"), sha: j.sha };
 }
-async function lerJson(nome, padrao) {
-  const { conteudo } = await lerArquivo(nome);
-  return conteudo ? JSON.parse(conteudo.toString("utf8")) : padrao;
-}
-async function gravarArquivo(nome, buf, mensagem) {
-  for (let tentativa = 0; tentativa < 3; tentativa++) {
-    const { sha } = await lerArquivo(nome);
-    const r = await gh(`/repos/${repo()}/contents/${nome}`, {
-      method: "PUT",
-      body: JSON.stringify({ message: mensagem, content: Buffer.from(buf).toString("base64"), sha: sha || undefined }),
-    });
-    if (r.ok) return;
-  }
-  throw new Error(`não consegui gravar ${nome}`);
-}
-async function linkVideo(nome) {
-  const rel = await (await gh(`/repos/${repo()}/releases/tags/videos`)).json();
-  const a = (rel.assets || []).find((x) => x.name === nome);
-  if (!a) throw new Error(`vídeo ${nome} não está no release`);
-  const r = await fetch(`${GH}/repos/${repo()}/releases/assets/${a.id}`, {
-    redirect: "manual",
-    headers: { Authorization: `Bearer ${env("GH_PAT")}`, Accept: "application/octet-stream" },
-  });
-  return r.headers.get("location");
-}
 async function dispararRobo(inputs) {
   const r = await gh(`/repos/${repo()}/actions/workflows/postar.yml/dispatches`, {
     method: "POST",
@@ -93,60 +85,85 @@ async function dispararRobo(inputs) {
   if (r.status !== 204) throw new Error(`não consegui acionar o robô: ${r.status}`);
 }
 
-// ---------------------------------------------------------------- Fernet (compatível com cryptography.fernet)
-function fernetChaves() {
-  const k = Buffer.from(env("TOKEN_KEY"), "base64url");
-  return { assinatura: k.subarray(0, 16), cifra: k.subarray(16) };
+// ---------------------------------------------------------------- criadores
+// Tudo do painel fica em criadores/ no repositório, que é público: por isso cada arquivo vai cifrado
+// (AES-256-GCM, chave = SHA-256 de "criadores:" + TOKEN_KEY; o mesmo em criadores.py).
+//   criadores/convites.enc      quem pode entrar além de PAINEL_USUARIOS   (só o painel escreve)
+//   criadores/contas/<uid>.enc  login do TikTok de um criador              (painel e robô, ao renovar)
+//   criadores/posts/<uid>.enc   o que ele mandou publicar                  (só o painel escreve)
+//   criadores/estado/<uid>.enc  o que aconteceu com cada um                (só o robô escreve)
+//   release "criadores"         vídeos em pedaços <uid>.<post>.<n>
+// tiktok_token.enc e nuvem/ são da fila do aplicativo do computador: o painel nunca mexe neles.
+const chave = () => crypto.createHash("sha256").update("criadores:" + env("TOKEN_KEY")).digest();
+function selar(dados) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", chave(), iv);
+  return Buffer.concat([iv, c.update(dados), c.final(), c.getAuthTag()]);
 }
-function fernetCifrar(texto) {
-  const { assinatura, cifra } = fernetChaves();
-  const iv = crypto.randomBytes(16);
-  const ts = Buffer.alloc(8);
-  ts.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000)));
-  const c = crypto.createCipheriv("aes-128-cbc", cifra, iv);
-  const corpo = Buffer.concat([Buffer.from([0x80]), ts, iv, c.update(texto, "utf8"), c.final()]);
-  const mac = crypto.createHmac("sha256", assinatura).update(corpo).digest();
-  const s = Buffer.concat([corpo, mac]).toString("base64url"); // o Python exige o padding "="
-  return s + "=".repeat((4 - (s.length % 4)) % 4);
+function abrir(b) {
+  const d = crypto.createDecipheriv("aes-256-gcm", chave(), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(-16));
+  return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]);
 }
-function fernetDecifrar(token) {
-  const { assinatura, cifra } = fernetChaves();
-  const dados = Buffer.from(token.toString().trim(), "base64url");
-  const corpo = dados.subarray(0, -32), mac = dados.subarray(-32);
-  const esperado = crypto.createHmac("sha256", assinatura).update(corpo).digest();
-  if (!crypto.timingSafeEqual(mac, esperado)) throw new Error("token do TikTok inválido");
-  const d = crypto.createDecipheriv("aes-128-cbc", cifra, corpo.subarray(9, 25));
-  return Buffer.concat([d.update(corpo.subarray(25)), d.final()]).toString("utf8");
+const uidDe = (openId) => crypto.createHash("sha256").update(openId).digest("hex").slice(0, 32);
+const arqConta = (uid) => `criadores/contas/${uid}.enc`;
+const arqPosts = (uid) => `criadores/posts/${uid}.enc`;
+const arqEstado = (uid) => `criadores/estado/${uid}.enc`;
+const ARQ_CONVITES = "criadores/convites.enc";
+
+async function lerSelado(nome, padrao = null) {
+  const { conteudo } = await lerArquivo(nome);
+  return conteudo ? JSON.parse(abrir(conteudo).toString("utf8")) : padrao;
+}
+/** Lê, muda e grava. Se outro gravou no meio, lê de novo: nenhuma mudança se perde. */
+async function mudarSelado(nome, padrao, mudar, mensagem = "painel: criadores") {
+  for (let t = 0; t < 6; t++) {
+    const { conteudo, sha } = await lerArquivo(nome);
+    const novo = await mudar(conteudo ? JSON.parse(abrir(conteudo).toString("utf8")) : padrao);
+    const r = await fetch(`${GH}/repos/${repo()}/contents/${nome}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${env("GH_PAT")}`, Accept: "application/vnd.github+json" },
+      body: JSON.stringify({ message: mensagem, branch: "main", content: selar(JSON.stringify(novo)).toString("base64"), sha: sha || undefined }),
+    });
+    if (r.ok) return novo;
+    if (r.status !== 409 && r.status !== 422) throw new Error(`gravar ${nome}: ${r.status}`);
+    await new Promise((ok) => setTimeout(ok, 400 * (t + 1)));
+  }
+  throw new Error(`não consegui gravar ${nome}`);
+}
+async function apagarArquivo(nome) {
+  const { sha } = await lerArquivo(nome);
+  if (sha) await gh(`/repos/${repo()}/contents/${nome}`, { method: "DELETE", body: JSON.stringify({ message: "painel: criadores", branch: "main", sha }) });
+}
+/** Release com os pedaços de vídeo; nasce sozinho na primeira vez. */
+async function releaseVideos() {
+  const r = await gh(`/repos/${repo()}/releases/tags/criadores`);
+  if (r.status !== 404) return (await r.json()).id;
+  return (await (await gh(`/repos/${repo()}/releases`, {
+    method: "POST", body: JSON.stringify({ tag_name: "criadores", target_commitish: "main", name: "criadores", prerelease: true }),
+  })).json()).id;
 }
 
 // ---------------------------------------------------------------- TikTok
 const TT = "https://open.tiktokapis.com/v2";
-const TT_ARQ = "tiktok_token.enc";
-const TT_REDIRECT = "https://renanshorts.duckdns.org/integrations/social/tiktok";
+// Endereço público do painel. Para trocar de domínio, defina PAINEL_URL na Vercel (ex.: https://meudominio.com)
+// e cadastre o mesmo Redirect URI no Login Kit do TikTok.
+const PAINEL_URL = (process.env.PAINEL_URL || "https://renanshorts.duckdns.org").trim().replace(/\/+$/, "");
+const TT_REDIRECT = `${PAINEL_URL}/integrations/social/tiktok`;
 const TT_ESCOPOS = "user.info.basic,user.info.profile,video.upload,video.publish";
 
-async function ttToken() {
-  const { conteudo } = await lerArquivo(TT_ARQ);
-  if (!conteudo) return null;
-  const d = JSON.parse(fernetDecifrar(conteudo));
-  // o token de acesso dura 24 h; renova se tiver mais de 12 h
-  const idade = Date.now() - Date.parse(d.renovado || d.obtido || 0);
-  if (!(idade < 12 * 3600 * 1000)) {
-    const r = await fetch(`${TT}/oauth/token/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_key: env("TT_CLIENT_KEY"), client_secret: env("TT_CLIENT_SECRET"),
-        grant_type: "refresh_token", refresh_token: d.refresh_token,
-      }),
-    });
-    const j = await r.json();
-    if (!j.access_token) throw new Error(`TikTok não renovou o login: ${JSON.stringify(j)}`);
-    Object.assign(d, j, { renovado: new Date().toISOString() });
-    await gravarArquivo(TT_ARQ, fernetCifrar(JSON.stringify(d)), "TikTok: login renovado pelo painel");
-  }
-  return d;
+/** Token do criador, renovado se passou de 12 h (o de acesso dura 24 h). */
+async function ttToken(uid, conta) {
+  if (Date.now() - Date.parse(conta.renovado) < 12 * 3600 * 1000) return conta.access_token;
+  const j = await (await fetch(`${TT}/oauth/token/`, formTT({ grant_type: "refresh_token", refresh_token: conta.refresh_token }))).json();
+  if (!j.access_token) throw new Aviso("reconectar", 401);
+  await mudarSelado(arqConta(uid), conta, (c) => ({ ...c, ...j, renovado: new Date().toISOString() }));
+  return j.access_token;
 }
+const formTT = (dados) => ({
+  method: "POST",
+  headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams({ client_key: env("TT_CLIENT_KEY"), client_secret: env("TT_CLIENT_SECRET"), ...dados }),
+});
 async function ttApi(path, token, { method = "GET", body, query } = {}) {
   const url = `${TT}${path}${query ? "?" + new URLSearchParams(query) : ""}`;
   const r = await fetch(url, {
@@ -158,7 +175,7 @@ async function ttApi(path, token, { method = "GET", body, query } = {}) {
 }
 
 module.exports = {
-  env, criarSessao, logado, exigirLogin, cookies,
-  lerJson, lerArquivo, gravarArquivo, linkVideo, dispararRobo, gh, repo,
-  fernetCifrar, fernetDecifrar, ttToken, ttApi, TT, TT_ARQ, TT_REDIRECT, TT_ESCOPOS,
+  env, Aviso, comCriador, criarSessao, fimDaSessao, cookies, gh, repo, dispararRobo,
+  selar, lerSelado, mudarSelado, apagarArquivo, releaseVideos, uidDe, arqConta, arqPosts, arqEstado, ARQ_CONVITES,
+  usuariosPermitidos, ttToken, ttApi, formTT, TT, TT_REDIRECT, TT_ESCOPOS, PAINEL_URL,
 };

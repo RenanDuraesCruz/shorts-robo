@@ -1,29 +1,38 @@
-// Retorno do login do TikTok (/integrations/social/tiktok): troca o código pelo token e guarda cifrado no repo.
-const { env, logado, cookies, fernetCifrar, gravarArquivo, TT, TT_ARQ, TT_REDIRECT } = require("./_lib");
+// Retorno do login do TikTok (/integrations/social/tiktok). É também a entrada do painel:
+// só abre sessão para convidados, e guarda o login de cada criador no arquivo dele.
+const {
+  Aviso, cookies, criarSessao, lerSelado, mudarSelado, ttApi, formTT, uidDe, arqConta, ARQ_CONVITES,
+  usuariosPermitidos, TT, TT_REDIRECT,
+} = require("./_lib");
+const { doApp, paraApp } = require("./retorno");
 
 module.exports = async (req, res) => {
-  if (!logado(req)) return res.redirect(302, "/painel?erro=" + encodeURIComponent("Entre no painel antes de conectar o TikTok."));
-  const { code, state, error, error_description } = req.query;
-  if (error) return res.redirect(302, "/painel?erro=" + encodeURIComponent(`TikTok: ${error_description || error}`));
-  if (!state || state !== cookies(req).tt_state) {
-    return res.redirect(302, "/painel?erro=" + encodeURIComponent("Login do TikTok expirou. Tente de novo."));
-  }
+  if (doApp(req.query)) return paraApp("tiktok", req.query, res);
+  const erro = (codigo) => res.redirect(302, "/painel?erro=" + encodeURIComponent(codigo));
+  const { code, state, error } = req.query;
+  if (error) return erro("cancelado");
+  const esperado = cookies(req).tt_state;
+  if (!code || !state || !esperado || state !== esperado) return erro("expirou");
   try {
-    const r = await fetch(`${TT}/oauth/token/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_key: env("TT_CLIENT_KEY"), client_secret: env("TT_CLIENT_SECRET"),
-        code, grant_type: "authorization_code", redirect_uri: TT_REDIRECT,
-      }),
-    });
-    const j = await r.json();
-    if (!j.refresh_token) throw new Error(JSON.stringify(j));
-    j.obtido = new Date().toISOString();
-    await gravarArquivo(TT_ARQ, fernetCifrar(JSON.stringify(j)), "TikTok: conectado pelo painel");
-    res.setHeader("Set-Cookie", "tt_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+    const j = await (await fetch(`${TT}/oauth/token/`,
+      formTT({ code, grant_type: "authorization_code", redirect_uri: TT_REDIRECT }))).json();
+    if (!j.access_token || !j.refresh_token || !j.open_id) throw new Aviso("recusado");
+
+    const u = await ttApi("/user/info/", j.access_token, { query: { fields: "open_id,username" } });
+    const usuario = String((u.data && u.data.user && u.data.user.username) || "").toLowerCase();
+    if (!usuario) return erro("permissoes");
+    const convidado = usuariosPermitidos().includes(usuario) || (await lerSelado(ARQ_CONVITES, [])).includes(usuario);
+    if (!convidado) {
+      // sem convite: não abre sessão, não guarda nada e devolve o acesso
+      await fetch(`${TT}/oauth/revoke/`, formTT({ token: j.access_token })).catch(() => {});
+      return erro("convite");
+    }
+    const uid = uidDe(j.open_id);
+    await mudarSelado(arqConta(uid), null, () => ({ ...j, usuario, renovado: new Date().toISOString() }));
+    criarSessao(res, uid, ["tt_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]);
     res.redirect(302, "/painel?tiktok=conectado");
   } catch (e) {
-    res.redirect(302, "/painel?erro=" + encodeURIComponent("TikTok recusou o login: " + String(e.message || e).slice(0, 300)));
+    if (!(e instanceof Aviso)) console.error(e);
+    erro(e instanceof Aviso ? e.message : "geral");
   }
 };
