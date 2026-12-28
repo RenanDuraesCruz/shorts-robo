@@ -9,5 +9,13 @@
   "erro": null,
   "externoId": "18086166335595325",
   "link": "https://www.instagram.com/reel/DhgZaKwuSAo/"
+ },
+ "ed4c7c1e-5e3e-4dc0-984a-fdc0fcf3352a": {
+  "tentativas": 0,
+  "status": "publicando",
+  "publishId": "v_inbox_file~v2.7724462733747406900",
+  "versao": "64bf1dc88dc7e930",
+  "rede": "tiktok",
+  "em": "2026-12-28T21:00:39+00:00"
  }
 }
