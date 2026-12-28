@@ -1,15 +1,19 @@
-// Gatilho reserva do robô: a Vercel chama isto 3x/dia (vercel.json -> crons, 12h/16h/23h UTC = 9h/13h/20h Brasília,
-// minuto aproximado no plano Hobby). O agendamento do GitHub atrasa ou pula; o robô só posta o que
-// venceu e ainda não saiu (estado.json), então rodar junto com o GitHub não duplica.
-const { env, dispararRobo } = require("./_lib");
+// Despertador do robô: a Vercel chama isto de hora em hora (vercel.json -> crons; no plano Hobby o minuto é
+// aproximado). O agendamento do GitHub atrasa horas, então é este que faz os posts saírem na hora.
+// agenda.yml = fila do ShortAgenda (nuvem.py); postar.yml = série antiga de EPs, só nos 3 horários dela.
+// Rodar a mais não duplica: cada robô só posta o que venceu e ainda não saiu.
+const { env, dispararRobo, gh, repo } = require("./_lib");
 
 module.exports = async (req, res) => {
   if (req.headers.authorization !== `Bearer ${env("CRON_SECRET")}`) {
     return res.status(401).json({ erro: "não autorizado" });
   }
   try {
-    await dispararRobo({});
-    res.status(200).json({ ok: true, em: new Date().toISOString() });
+    const r = await gh(`/repos/${repo()}/actions/workflows/agenda.yml/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
+    if (r.status !== 204) throw new Error(`não consegui acionar a fila: ${r.status}`);
+    if ([12, 16, 23].includes(new Date().getUTCHours())) await dispararRobo({});
+    // quando a chave do GitHub vence, os posts param: quem confere vê a data aqui
+    res.status(200).json({ ok: true, em: new Date().toISOString(), chaveVence: r.headers.get("github-authentication-token-expiration") });
   } catch (e) {
     res.status(500).json({ erro: String(e.message || e) });
   }

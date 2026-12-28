@@ -1,0 +1,40 @@
+name: Postar a fila do ShortAgenda
+
+# Instagram e TikTok com o PC desligado (ver nuvem.py). Quem acorda na hora é a Vercel (painel/api/cron.js,
+# de hora em hora). O schedule do GitHub atrasa horas e fica só de reserva.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "vazio = postar; --conferir ou --ensaio = teste, sem publicar"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agenda
+  cancel-in-progress: false
+
+jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests cryptography
+      - name: Fila
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          TT_CLIENT_KEY: ${{ secrets.TT_CLIENT_KEY }}
+          TT_CLIENT_SECRET: ${{ secrets.TT_CLIENT_SECRET }}
+          TOKEN_KEY: ${{ secrets.TOKEN_KEY }}
+          MODO: ${{ inputs.modo }}
+        run: python nuvem.py $MODO
