@@ -12,10 +12,14 @@
  },
  "ed4c7c1e-5e3e-4dc0-984a-fdc0fcf3352a": {
   "tentativas": 0,
-  "status": "publicando",
+  "status": "publicado",
   "publishId": "v_inbox_file~v2.7724462733747406900",
   "versao": "64bf1dc88dc7e930",
   "rede": "tiktok",
-  "em": "2026-12-28T21:00:39+00:00"
+  "em": "2026-12-28T21:01:14+00:00",
+  "erro": null,
+  "externoId": "v_inbox_file~v2.7724462733747406900",
+  "link": null,
+  "aviso": "Rascunho no TikTok: abra a notifica\u00e7\u00e3o no celular, cole a legenda e publique."
  }
 }
