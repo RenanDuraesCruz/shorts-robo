@@ -55,5 +55,13 @@
   "erro": null,
   "externoId": "18385039978242345",
   "link": "https://www.instagram.com/reel/DhljBiHBRto/"
+ },
+ "1e7c3c76-7b83-41a4-b0f0-c0698be4efac": {
+  "tentativas": 0,
+  "status": "publicando",
+  "publishId": "v_inbox_file~v2.7725204890296846354",
+  "versao": "238e7248a826ad18",
+  "rede": "tiktok",
+  "em": "2026-12-30T21:00:37+00:00"
  }
 }
