@@ -67,5 +67,13 @@
   "externoId": "v_inbox_file~v2.7725204890296846354",
   "link": null,
   "aviso": "Rascunho no TikTok: abra a notifica\u00e7\u00e3o no celular, cole a legenda e publique."
+ },
+ "0903e7d7-442d-4a8f-b3bb-beb92eaa6d80": {
+  "tentativas": 0,
+  "status": "preparado",
+  "container": "18110336984172196",
+  "versao": "f85b3eb3ad85ac9a",
+  "rede": "instagram",
+  "em": "2026-12-31T20:48:54+00:00"
  }
 }
