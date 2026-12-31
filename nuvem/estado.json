@@ -81,10 +81,13 @@
  },
  "ab685e0f-b786-44cf-84f8-e3847a6b572d": {
   "tentativas": 0,
-  "status": "publicando",
+  "status": "publicado",
   "publishId": "v_pub_file~v2-1.7725575969079904262",
   "versao": "73b48b4b4143881f",
   "rede": "tiktok",
-  "em": "2026-12-31T21:00:33+00:00"
+  "em": "2026-12-31T21:00:49+00:00",
+  "erro": null,
+  "externoId": "v_pub_file~v2-1.7725575969079904262",
+  "link": "https://www.tiktok.com/@night_zi"
  }
 }
