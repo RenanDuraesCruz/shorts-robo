@@ -92,10 +92,13 @@
  },
  "52c57e8f-fdc1-417a-b536-b00a959341c0": {
   "tentativas": 0,
-  "status": "publicando",
+  "status": "publicado",
   "container": "18110451698172196",
   "versao": "785bceb68f416ad1",
   "rede": "instagram",
-  "em": "2027-01-01T21:00:00+00:00"
+  "em": "2027-01-01T21:00:12+00:00",
+  "erro": null,
+  "externoId": "18151183339608474",
+  "link": "https://www.instagram.com/reel/Dhqsj31om8s/"
  }
 }
