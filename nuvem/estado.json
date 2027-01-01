@@ -89,5 +89,13 @@
   "erro": null,
   "externoId": "v_pub_file~v2-1.7725575969079904262",
   "link": "https://www.tiktok.com/@night_zi"
+ },
+ "52c57e8f-fdc1-417a-b536-b00a959341c0": {
+  "tentativas": 0,
+  "status": "preparado",
+  "container": "18110451698172196",
+  "versao": "785bceb68f416ad1",
+  "rede": "instagram",
+  "em": "2027-01-01T20:48:38+00:00"
  }
 }
