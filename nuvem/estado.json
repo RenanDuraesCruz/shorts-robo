@@ -100,5 +100,13 @@
   "erro": null,
   "externoId": "18151183339608474",
   "link": "https://www.instagram.com/reel/Dhqsj31om8s/"
+ },
+ "587a833e-4044-47e1-8fb9-7f44be5486ae": {
+  "tentativas": 0,
+  "status": "publicando",
+  "publishId": "v_pub_file~v2-1.7725947038059366421",
+  "versao": "641ae0896a8d4ebd",
+  "rede": "tiktok",
+  "em": "2027-01-01T21:00:30+00:00"
  }
 }
